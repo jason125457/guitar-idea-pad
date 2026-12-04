@@ -62,6 +62,10 @@ export function useIdeaStore() {
   const persistent = useRef(true);
   const sync = useRef<ReturnType<typeof openSync> | null>(null);
 
+  /** 連續寫入失敗幾次了（用來拉長重試間隔） */
+  const failures = useRef(0);
+  const flushRef = useRef<() => Promise<void>>(async () => {});
+
   const flush = useCallback(async () => {
     window.clearTimeout(timer.current);
     timer.current = undefined;
@@ -69,16 +73,26 @@ export function useIdeaStore() {
     pending.current.clear();
     if (batch.length === 0 || !persistent.current) return;
     setSaveState('saving');
-    try {
-      for (const idea of batch) {
+    for (let i = 0; i < batch.length; i++) {
+      const idea = batch[i] as Idea;
+      try {
         await putIdea(idea);
         sync.current?.post({ type: 'saved', idea });
+      } catch {
+        // 沒寫進去的放回待存清單（期間又改過的以新的為準），過一下自動重試，不會因為一次失敗就把修改丟掉
+        for (const rest of batch.slice(i)) if (!pending.current.has(rest.id)) pending.current.set(rest.id, rest);
+        failures.current += 1;
+        setSaveState('error');
+        window.clearTimeout(timer.current);
+        const wait = Math.min(30_000, 2_000 * 2 ** (failures.current - 1));
+        timer.current = window.setTimeout(() => void flushRef.current(), wait);
+        return;
       }
-      if (pending.current.size === 0) setSaveState('saved');
-    } catch {
-      setSaveState('error');
     }
+    failures.current = 0;
+    if (pending.current.size === 0) setSaveState('saved');
   }, []);
+  flushRef.current = flush;
 
   const schedule = useCallback(
     (idea: Idea) => {

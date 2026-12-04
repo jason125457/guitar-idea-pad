@@ -672,8 +672,27 @@ main { display: grid; gap: var(--s5); }
 .ws-main { display: grid; gap: var(--s4); min-width: 0; }
 .ws-main main { display: grid; gap: var(--s4); }
 @media (min-width: 1024px) {
-  .ws { grid-template-columns: minmax(0, 1fr) 360px; }
-  .ws-side { position: sticky; top: 84px; max-height: calc(100dvh - 100px); overflow-y: auto; overscroll-behavior: contain; border-radius: var(--radius); }
+  /* 右邊工具欄跨兩列：左邊上面是編曲、下面是「更多工具」；多出來的高度給第二列，編曲和更多工具之間不會空一塊 */
+  .ws { grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: auto 1fr; }
+  .ws-side { grid-column: 2; grid-row: 1 / span 2; }
+  .ws > .more-tools { grid-column: 1; grid-row: 2; }
+  /* --topbar-h 由程式量出上方播放列的實際高度（換行時會變高），工具欄才不會被它蓋住 */
+  .ws-side {
+    position: sticky; top: calc(var(--topbar-h, 72px) + var(--s3)); max-height: calc(100dvh - var(--topbar-h, 72px) - var(--s5));
+    overflow-y: auto; overscroll-behavior: contain; border-radius: var(--radius);
+  }
+}
+/* 手機：播放列不固定在上面（固定的話會吃掉四分之一個螢幕），捲下去時改用右下角的浮動播放鍵 */
+.hist { display: flex; gap: var(--s1); }
+.fab-play { display: none; }
+@media (max-width: 719px) {
+  .topbar { position: static; backdrop-filter: none; }
+  .fab-play {
+    display: inline-flex; align-items: center; justify-content: center; position: fixed; z-index: 90;
+    right: var(--s4); bottom: calc(var(--s4) + env(safe-area-inset-bottom, 0px)); width: 56px; height: 56px; padding: 0;
+    border-radius: 50%; font-size: 20px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+  .fab-play.with-toast { bottom: calc(var(--s4) + 72px + env(safe-area-inset-bottom, 0px)); }
 }
 .ws-side > .panel { margin: 0; }
 .pal-back { margin-bottom: var(--s2); }

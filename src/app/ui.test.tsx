@@ -342,6 +342,55 @@ describe('App', () => {
     await waitFor(() => expect(chipNames()).toEqual(['C', 'G']));
   });
 
+  it('steps back and forward through every edit with Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y', async () => {
+    render(<App />);
+    await ready();
+    clearSection();
+    fireEvent.change(screen.getByLabelText('指定調性'), { target: { value: '0-major' } });
+    fireEvent.click(screen.getByRole('button', { name: '加入 C' }));
+    fireEvent.click(screen.getByRole('button', { name: '取消選取，回到加和弦' }));
+    fireEvent.click(screen.getByRole('button', { name: '加入 G' }));
+    await waitFor(() => expect(chipNames()).toEqual(['C', 'G']));
+
+    const key = (k: string, o: { shiftKey?: boolean } = {}) => fireEvent.keyDown(document.body, { key: k, ctrlKey: true, ...o });
+    key('z');
+    await waitFor(() => expect(chipNames()).toEqual(['C']));
+    key('z');
+    await waitFor(() => expect(chipNames()).toEqual([]));
+    key('Z', { shiftKey: true });
+    await waitFor(() => expect(chipNames()).toEqual(['C']));
+    key('y');
+    await waitFor(() => expect(chipNames()).toEqual(['C', 'G']));
+    // 也有按鈕
+    fireEvent.click(screen.getByRole('button', { name: /^↶/ }));
+    await waitFor(() => expect(chipNames()).toEqual(['C']));
+    fireEvent.click(screen.getByRole('button', { name: /^↷/ }));
+    await waitFor(() => expect(chipNames()).toEqual(['C', 'G']));
+  });
+
+  it('undoes a typed title in one step and brings a deleted section back into view', async () => {
+    render(<App />);
+    await ready();
+    const title = screen.getByLabelText('歌名') as HTMLInputElement;
+    const before = title.value;
+    for (const t of ['新', '新歌', '新歌名']) fireEvent.change(title, { target: { value: t } });
+    expect(title.value).toBe('新歌名');
+    fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
+    await waitFor(() => expect((screen.getByLabelText('歌名') as HTMLInputElement).value).toBe(before));
+
+    fireEvent.click(screen.getByText('＋ 加段落'));
+    fireEvent.click(within(screen.getByRole('group', { name: '新增段落類型' })).getByRole('button', { name: '橋段' }));
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: /^橋段/ })).toBeTruthy());
+    const count = sectionTabs().length;
+    const del = screen.getByRole('button', { name: /^刪除橋段/ });
+    fireEvent.click(del);
+    fireEvent.click(del);
+    await waitFor(() => expect(sectionTabs()).toHaveLength(count - 1));
+    fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
+    await waitFor(() => expect(sectionTabs()).toHaveLength(count));
+    expect(screen.getByRole('heading', { level: 2, name: /^橋段/ })).toBeTruthy();
+  });
+
   it('copies several selected chords and pastes them after the selection or into another section', async () => {
     render(<App />);
     await ready();

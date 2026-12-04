@@ -78,6 +78,7 @@ import { StarterList } from './StarterList';
 import { SoundPanel } from './SoundPanel';
 import { Timeline } from './Timeline';
 import { UndoToast } from './UndoToast';
+import { useHistory } from './useHistory';
 import { usePlayback, type PlanItem } from './usePlayback';
 
 const EMPTY: Fret[] = [null, null, null, null, null, null];
@@ -139,7 +140,7 @@ function saveText(state: SaveState, persistent: boolean): string {
     case 'saved':
       return '已儲存在這台裝置';
     case 'error':
-      return '儲存失敗，請稍後再試';
+      return '儲存失敗，會自動重試；也可以先匯出備份';
     default:
       return '';
   }
@@ -239,6 +240,39 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
   const searchRef = useRef<HTMLInputElement>(null);
   const playback = usePlayback();
 
+  // 上方播放列的實際高度（視窗窄時會換行變高）：右邊工具欄黏在它下面，才不會被蓋住
+  const shellRef = useRef<HTMLDivElement>(null);
+  const topbarRef = useRef<HTMLElement>(null);
+  /** 手機上播放列不固定在上面；捲到看不見時改用右下角的浮動播放鍵 */
+  const [topbarHidden, setTopbarHidden] = useState(false);
+  useEffect(() => {
+    const bar = topbarRef.current;
+    const shell = shellRef.current;
+    if (!bar || !shell) return;
+    const ro =
+      typeof ResizeObserver === 'function'
+        ? new ResizeObserver(() => shell.style.setProperty('--topbar-h', `${Math.round(bar.getBoundingClientRect().height)}px`))
+        : undefined;
+    ro?.observe(bar);
+    const io =
+      typeof IntersectionObserver === 'function'
+        ? new IntersectionObserver(([e]) => setTopbarHidden(!!e && !e.isIntersecting))
+        : undefined;
+    io?.observe(bar);
+    return () => {
+      ro?.disconnect();
+      io?.disconnect();
+    };
+  }, []);
+  // 手機（單欄）上工具欄在時間軸下面：點了和弦、打開加和弦或唱旋律時，捲到看得到工具欄的地方
+  const sideRef = useRef<HTMLElement>(null);
+  const revealSide = () =>
+    requestAnimationFrame(() => {
+      const el = sideRef.current;
+      if (!el || typeof window.matchMedia !== 'function' || window.matchMedia('(min-width: 1024px)').matches) return;
+      if (el.getBoundingClientRect().top > window.innerHeight * 0.6) el.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    });
+
   const section = idea.sections.find((s) => s.id === sectionId) ?? (idea.sections[0] as Idea['sections'][number]);
   const names = sectionNames(idea);
   const patch = (p: Parameters<typeof updateSection>[2]) => store.updateActive((i) => updateSection(i, section.id, p));
@@ -254,6 +288,21 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
   useEffect(() => {
     if (undo && idea !== undo.after) setUndo(null);
   }, [idea, undo]);
+
+  // ── 編輯紀錄：Ctrl／⌘＋Z 退回、Ctrl／⌘＋Shift＋Z（或 Ctrl＋Y）再做一次 ──
+  const history = useHistory(idea, (next) => store.updateActive(() => next));
+  /** 退回／重做之後，畫面跳到有變化的那一段（例如復原刪掉的段落） */
+  const showChange = (target: Idea | undefined, from: Idea) => {
+    if (!target) return;
+    setUndo(null);
+    const fromById = new Map(from.sections.map((s) => [s.id, s]));
+    const here = target.sections.find((s) => s.id === section.id);
+    if (here && fromById.get(here.id) !== here) return; // 這段本身就有變，留在這裡
+    const changed = target.sections.find((s) => fromById.get(s.id) !== s);
+    if (changed) setSectionId(changed.id);
+  };
+  const undoEdit = () => showChange(history.undo(), idea);
+  const redoEdit = () => showChange(history.redo(), idea);
 
   // 換段落就取消選取（從譜上點和弦過來時，改成選取那個和弦）
   const pendingSel = useRef<string | null>(null);
@@ -496,6 +545,7 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
       return;
     }
     setMulti([]);
+    if (selId !== id) revealSide();
     setSelId((cur) => (cur === id ? null : id));
   };
 
@@ -675,6 +725,7 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
     setPalOpen(false);
     setSelId(null);
     setPalTab(tab);
+    revealSide();
   };
   const takes = section.melodyTakes ?? [];
   const takeTime = (t: number) => new Date(t).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -793,11 +844,13 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
   };
 
   // ── 鍵盤：空白鍵播放／停止，Ctrl／⌘＋C、V 複製貼上和弦 ──
-  const keysRef = useRef({ toggle: () => {}, copy: () => {}, paste: () => {} });
+  const keysRef = useRef({ toggle: () => {}, copy: () => {}, paste: () => {}, undo: () => {}, redo: () => {} });
   keysRef.current = {
     toggle: () => (playback.mode ? playback.stop() : canPlay ? playNow() : undefined),
     copy: copyChords,
     paste: pasteChords,
+    undo: undoEdit,
+    redo: redoEdit,
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -809,6 +862,11 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
         if (t?.closest('button, a, summary') && !t.closest('.tl, .st-strip')) return;
         e.preventDefault();
         keysRef.current.toggle();
+      } else if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key.toLowerCase() === 'z' || (e.key === 'y' && !e.shiftKey))) {
+        // 輸入框裡交給瀏覽器自己的文字復原（上面已經略過）；其他地方復原整首歌的編輯
+        e.preventDefault();
+        if (e.key === 'y' || e.shiftKey) keysRef.current.redo();
+        else keysRef.current.undo();
       } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'c' || e.key === 'v')) {
         if (e.key === 'c' && window.getSelection()?.toString()) return; // 有選到文字就是一般複製
         e.preventDefault();
@@ -823,7 +881,7 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
   useEffect(() => setMulti([]), [section.id]);
 
   return (
-    <div className="shell">
+    <div className="shell" ref={shellRef}>
       <SongSidebar
         ideas={ideas}
         currentId={idea.id}
@@ -839,7 +897,7 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
       </SongSidebar>
 
       <div className="app">
-      <header className="topbar">
+      <header className="topbar" ref={topbarRef}>
         <button type="button" className="btn btn-sm btn-ghost nav-btn" aria-expanded={navOpen} onClick={() => setNavOpen(true)}>
           ☰ 我的歌
         </button>
@@ -850,7 +908,10 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
             className="song-name"
             value={idea.title}
             maxLength={60}
-            onChange={(e) => store.updateActive((i) => ({ ...i, title: e.target.value, updatedAt: Date.now() }))}
+            onChange={(e) => {
+              history.mark('title');
+              store.updateActive((i) => ({ ...i, title: e.target.value, updatedAt: Date.now() }));
+            }}
             onBlur={(e) => {
               if (!e.target.value.trim()) store.updateActive((i) => ({ ...i, title: '未命名歌曲', updatedAt: Date.now() }));
             }}
@@ -898,6 +959,15 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
             />
             <span aria-hidden="true">BPM</span>
           </label>
+        </div>
+
+        <div className="hist no-print" role="group" aria-label="編輯紀錄">
+          <button type="button" className="btn btn-sm tp-loop" disabled={!history.canUndo} onClick={undoEdit} title="復原上一步（Ctrl／⌘＋Z）">
+            ↶<span className="sr-only">復原</span>
+          </button>
+          <button type="button" className="btn btn-sm tp-loop" disabled={!history.canRedo} onClick={redoEdit} title="重做（Ctrl／⌘＋Shift＋Z）">
+            ↷<span className="sr-only">重做</span>
+          </button>
         </div>
 
         <div className="view-switch seg seg-sm no-print" role="group" aria-label="檢視">
@@ -1028,6 +1098,7 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
               onClick={() => {
                 setSelId(null);
                 setSingOpen(true);
+                revealSide();
               }}
             >
               <svg className="icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -1111,104 +1182,10 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
           {notice && <p className="notice err" role="alert">{notice}</p>}
         </section>
 
-        <details className="more-tools">
-          <summary>更多工具：聲部動向、主歌與副歌的對比</summary>
-          <div className="more">
-          <label className="check theory-toggle">
-            <input type="checkbox" checked={theory} onChange={(e) => setTheory(e.target.checked)} />
-            顯示樂理標記（級數 I、V7，借用和弦、副屬和弦…）
-          </label>
-
-          <details className="panel fold">
-            <summary>聲部動向：每條弦怎麼移動</summary>
-            {transitions.length > 0 ? (
-              <ul className="vl">
-                {transitions.map((t, i) => (
-                  <li key={i}>
-                    <div className="vl-head">
-                      <span className="mono">
-                        {label(analyzed[i]?.best)} → {label(analyzed[i + 1]?.best)}
-                      </span>
-                      <span className="motion">{MOTION_LABEL[t.motion]}</span>
-                    </div>
-                    <div className="deltas" aria-label="每條弦的半音位移">
-                      {t.stringDeltas.map((d, s) => (
-                        <span key={s} className={`delta ${d === null ? 'na' : d === 0 ? 'zero' : d < 0 ? 'down' : 'up'}`}>
-                          <span className="delta-s">{STRING_LABELS[s]?.[0]}</span>
-                          {d === null ? '–' : d === 0 ? '＝' : d > 0 ? `+${d}` : d}
-                        </span>
-                      ))}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="help">至少要有兩個和弦，才能看到每條弦怎麼移動。</p>
-            )}
-            {chromatic.length > 0 && (
-              <ul className="finds">
-                {chromatic.map((l, i) => (
-                  <li key={i}>
-                    <strong>{STRING_LABELS[l.string]}</strong> 出現連續 {l.steps} 步半音{l.direction === 'down' ? '下行' : '上行'}
-                    （內聲部半音線條）
-                  </li>
-                ))}
-              </ul>
-            )}
-          </details>
-
-          <details className="panel fold">
-            <summary>主歌與副歌的對比</summary>
-            {myRange ? (
-              <p className="help">
-                {sectionName}旋律的音域 {midiName(myRange.low, speller)}–{midiName(myRange.high, speller)}，中心音約 {midiName(myRange.median, speller)}。
-              </p>
-            ) : (
-              <p className="help">按「唱旋律」把{sectionName}的旋律唱下來，這裡就會比較主歌和副歌的音域。</p>
-            )}
-            {refView && (
-              <div className="guide">
-                <h3>以「{refView.name}」為對比</h3>
-                {refView.guidance.range ? (
-                  <p>
-                    建議落在 <strong>{refView.guidance.range.low}–{refView.guidance.range.high}</strong>，中心音約{' '}
-                    <strong>{refView.guidance.range.target}</strong>，寬度不超過 {refView.guidance.range.maxWidthSemitones} 個半音。
-                    別碰{refView.name}的最高音，它要留給{refView.name}。
-                  </p>
-                ) : (
-                  <p>{refView.name}還沒有旋律，唱下來之後這裡會給出具體的音域範圍。</p>
-                )}
-                {refView.range && myRange && (
-                  <ul className="checks" aria-label="與副歌的對比檢查">
-                    {contrastCheck(refView.range, myRange, speller).map((c) => (
-                      <li key={c.message} className={c.ok ? 'ok' : 'warn'}>
-                        <span className="check-mark" aria-hidden="true">{c.ok ? '✓' : '!'}</span>
-                        <span className="sr-only">{c.ok ? '通過：' : '注意：'}</span>
-                        {c.message}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <h3>和聲色彩</h3>
-                <ul>{refView.guidance.harmony.map((h) => <li key={h}>{h}</li>)}</ul>
-                <h3>節奏與留白</h3>
-                <ul>{refView.guidance.rhythm.map((h) => <li key={h}>{h}</li>)}</ul>
-              </div>
-            )}
-            {showContrastHint && (
-              <p className="help">這首歌還沒有內容完整的副歌。新增一個「副歌」段落並加上和弦或旋律，這裡就會出現主歌的對比建議。</p>
-            )}
-            {section.label === 'chorus' && (
-              <p className="help">副歌的和弦與旋律會成為「{labelName('verse')}」的對比基準；切到主歌段落就能看到建議。</p>
-            )}
-          </details>
-
-          </div>
-        </details>
       </main>
       </div>
 
-      <aside className="ws-side" aria-label="工具">
+      <aside className="ws-side" aria-label="工具" ref={sideRef}>
         {panelMode === 'sing' ? (
           <SingAlong
             key={section.id}
@@ -1350,14 +1327,122 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
           </>
         )}
       </aside>
+
+        <details className="more-tools">
+          <summary>更多工具：聲部動向、主歌與副歌的對比</summary>
+          <div className="more">
+          <label className="check theory-toggle">
+            <input type="checkbox" checked={theory} onChange={(e) => setTheory(e.target.checked)} />
+            顯示樂理標記（級數 I、V7，借用和弦、副屬和弦…）
+          </label>
+
+          <details className="panel fold">
+            <summary>聲部動向：每條弦怎麼移動</summary>
+            {transitions.length > 0 ? (
+              <ul className="vl">
+                {transitions.map((t, i) => (
+                  <li key={i}>
+                    <div className="vl-head">
+                      <span className="mono">
+                        {label(analyzed[i]?.best)} → {label(analyzed[i + 1]?.best)}
+                      </span>
+                      <span className="motion">{MOTION_LABEL[t.motion]}</span>
+                    </div>
+                    <div className="deltas" aria-label="每條弦的半音位移">
+                      {t.stringDeltas.map((d, s) => (
+                        <span key={s} className={`delta ${d === null ? 'na' : d === 0 ? 'zero' : d < 0 ? 'down' : 'up'}`}>
+                          <span className="delta-s">{STRING_LABELS[s]?.[0]}</span>
+                          {d === null ? '–' : d === 0 ? '＝' : d > 0 ? `+${d}` : d}
+                        </span>
+                      ))}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="help">至少要有兩個和弦，才能看到每條弦怎麼移動。</p>
+            )}
+            {chromatic.length > 0 && (
+              <ul className="finds">
+                {chromatic.map((l, i) => (
+                  <li key={i}>
+                    <strong>{STRING_LABELS[l.string]}</strong> 出現連續 {l.steps} 步半音{l.direction === 'down' ? '下行' : '上行'}
+                    （內聲部半音線條）
+                  </li>
+                ))}
+              </ul>
+            )}
+          </details>
+
+          <details className="panel fold">
+            <summary>主歌與副歌的對比</summary>
+            {myRange ? (
+              <p className="help">
+                {sectionName}旋律的音域 {midiName(myRange.low, speller)}–{midiName(myRange.high, speller)}，中心音約 {midiName(myRange.median, speller)}。
+              </p>
+            ) : (
+              <p className="help">按「唱旋律」把{sectionName}的旋律唱下來，這裡就會比較主歌和副歌的音域。</p>
+            )}
+            {refView && (
+              <div className="guide">
+                <h3>以「{refView.name}」為對比</h3>
+                {refView.guidance.range ? (
+                  <p>
+                    建議落在 <strong>{refView.guidance.range.low}–{refView.guidance.range.high}</strong>，中心音約{' '}
+                    <strong>{refView.guidance.range.target}</strong>，寬度不超過 {refView.guidance.range.maxWidthSemitones} 個半音。
+                    別碰{refView.name}的最高音，它要留給{refView.name}。
+                  </p>
+                ) : (
+                  <p>{refView.name}還沒有旋律，唱下來之後這裡會給出具體的音域範圍。</p>
+                )}
+                {refView.range && myRange && (
+                  <ul className="checks" aria-label="與副歌的對比檢查">
+                    {contrastCheck(refView.range, myRange, speller).map((c) => (
+                      <li key={c.message} className={c.ok ? 'ok' : 'warn'}>
+                        <span className="check-mark" aria-hidden="true">{c.ok ? '✓' : '!'}</span>
+                        <span className="sr-only">{c.ok ? '通過：' : '注意：'}</span>
+                        {c.message}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <h3>和聲色彩</h3>
+                <ul>{refView.guidance.harmony.map((h) => <li key={h}>{h}</li>)}</ul>
+                <h3>節奏與留白</h3>
+                <ul>{refView.guidance.rhythm.map((h) => <li key={h}>{h}</li>)}</ul>
+              </div>
+            )}
+            {showContrastHint && (
+              <p className="help">這首歌還沒有內容完整的副歌。新增一個「副歌」段落並加上和弦或旋律，這裡就會出現主歌的對比建議。</p>
+            )}
+            {section.label === 'chorus' && (
+              <p className="help">副歌的和弦與旋律會成為「{labelName('verse')}」的對比基準；切到主歌段落就能看到建議。</p>
+            )}
+          </details>
+
+          </div>
+        </details>
       </div>
       )}
       </div>
+
+      {topbarHidden && view === 'edit' && (
+        <button
+          type="button"
+          className={`fab-play btn btn-primary ${undo ? 'with-toast' : ''}`}
+          disabled={!playback.mode && !canPlay}
+          onClick={() => keysRef.current.toggle()}
+          aria-label={playback.mode ? '停止' : '播放'}
+        >
+          {playback.mode ? '■' : '▶'}
+        </button>
+      )}
 
       {undo && (
         <UndoToast
           message={undo.message}
           onUndo={() => {
+            if (history.isLast(undo.before)) return undoEdit();
             const restored = { ...undo.before, updatedAt: Date.now() };
             setUndo(null);
             store.updateActive(() => restored);

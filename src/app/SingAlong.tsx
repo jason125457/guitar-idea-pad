@@ -93,6 +93,10 @@ export function SingAlong(p: Props) {
   const player = useRef<HTMLAudioElement | null>(null);
   const rec = useRef<{ tr: PitchTracker; offset: number; t0: number; timer: number; off: () => void; free: boolean } | null>(null);
   const liveRef = useRef({ hz: 0, clarity: 0, rms: 0 });
+  /** 等麥克風授權時元件可能已經收起來（換段落、關掉面板），那時候拿到的麥克風要馬上關掉 */
+  const alive = useRef(true);
+  const audioUrlRef = useRef('');
+  audioUrlRef.current = audioUrl;
 
   const finish = () => {
     const r = rec.current;
@@ -201,8 +205,13 @@ export function SingAlong(p: Props) {
     try {
       await tr.start('mic');
     } catch (e) {
+      if (!alive.current) return;
       setPhase('idle');
       setError(e instanceof TrackerError ? e.message : '無法開始錄音');
+      return;
+    }
+    if (!alive.current) {
+      tr.stop();
       return;
     }
     clearHum();
@@ -251,18 +260,20 @@ export function SingAlong(p: Props) {
   }, [phase, p.beatSec, p.speller]);
 
   // 離開頁面或切換段落時收掉麥克風
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    alive.current = true; // StrictMode 開發模式會先收起再掛回來
+    return () => {
+      alive.current = false;
       player.current?.pause();
+      if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
       const r = rec.current;
       if (!r) return;
       rec.current = null;
       window.clearTimeout(r.timer);
       r.off();
       r.tr.stop();
-    },
-    [],
-  );
+    };
+  }, []);
 
   const keyName = p.keyInfo ? `${p.speller(p.keyInfo.tonic)} ${p.keyInfo.mode === 'major' ? '大調' : '小調'}` : '';
 
