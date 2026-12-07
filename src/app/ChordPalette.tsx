@@ -111,7 +111,7 @@ export function ChordPalette(p: Props) {
       };
     }
     if (parsed) return { text: `按 Enter 加入 ${chordSymbol(parsed)}`, err: false };
-    if (isParagraph) return { text: '這看起來是一整段建議。按 Enter 或右邊的按鈕，改用「貼上 AI 建議」把每一行的和弦挑出來', err: false };
+    if (isParagraph) return { text: '這看起來是一整段建議。按 Enter 或右邊的按鈕，改用「貼上和弦進行」把每一行的和弦挑出來', err: false };
     if (many.length) {
       return {
         text: `會依序加入 ${many.length} 個和弦：${many.map((c) => chordSymbol(c)).join(' → ')}${unknown.length ? `（看不懂、會跳過：${unknown.join('、')}）` : ''}`,

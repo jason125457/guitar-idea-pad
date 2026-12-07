@@ -5,6 +5,7 @@ export * from './key';
 export * from './voiceLeading';
 export * from './voicing';
 export * from './suggest';
+export * from './substitute';
 export * from './structure';
 export * from './song';
 export * from './backup';

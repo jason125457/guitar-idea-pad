@@ -860,3 +860,5 @@ main { display: grid; gap: var(--s5); }
 .strum-down { background: color-mix(in srgb, var(--accent) 30%, var(--surface-2)); }
 .strum-up { background: color-mix(in srgb, var(--violet) 28%, var(--surface-2)); }
 .strum-rest .strum-sym { color: var(--muted); }
+.import-subs { list-style: none; margin: 0; padding: var(--s2); display: grid; gap: var(--s2); border: 1px dashed var(--border); border-radius: 10px; }
+.import-chord.is-swapped { border-color: var(--accent); }
