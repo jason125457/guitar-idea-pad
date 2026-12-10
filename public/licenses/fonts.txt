@@ -1,8 +1,8 @@
-本網站自架的字型（拉丁字母子集，取自 @fontsource/poppins 與 @fontsource/righteous，未經修改）：
+本網站自架的字型（拉丁字母子集，取自 @fontsource-variable/bricolage-grotesque 與 @fontsource/atkinson-hyperlegible-next，未經修改）：
 
-- Poppins — Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins)
-  授權全文：poppins-OFL.txt
-- Righteous — Copyright (c) 2011 by Brian J. Bonislawsky DBA Astigmatic (AOETI), with Reserved Font Name "Righteous"
-  授權全文：righteous-OFL.txt
+- Bricolage Grotesque — Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)
+  授權全文：bricolage-grotesque-OFL.txt
+- Atkinson Hyperlegible Next — Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors (https://github.com/googlefonts/atkinson-hyperlegible-next)
+  授權全文：atkinson-hyperlegible-next-OFL.txt
 
 兩者皆以 SIL Open Font License, Version 1.1 授權。
