@@ -1,39 +1,41 @@
-/* PROTOTYPE：DESIGN.md 的 token，原樣照抄。正式實作時搬進 styles.css。 */
+/* PROTOTYPE：中性黑白底＋琥珀色點綴。?palette=mono 改成純黑白（主色也變黑／白）。 */
 :root {
-  --bg: #16110E; --surface: #201915; --surface-2: #2B221C; --surface-3: #362B23;
-  --board: #241A14; --fret: #8A6A3E; --border: #4A3B30; --border-strong: #7A6350;
-  --text: #F3E9DC; --muted: #BBA997;
-  --brass: #E2A740; --brass-hover: #F0BA58; --on-brass: #1E1408;
-  --melody: #B7A4F0; --ok: #8CC58A; --warn: #F08A5D; --danger: #F2726B; --danger-fill: #C2343C; --ring: #F0BA58;
-  --shadow-pop: 0 12px 32px rgb(0 0 0 / .45);
-  --shadow-bar: 0 -1px 0 var(--border), 0 -8px 24px rgb(0 0 0 / .35);
+  --bg: #0E0E10; --surface: #17171A; --surface-2: #212125; --surface-3: #2B2B30;
+  --board: #1A1A1D; --fret: #5A5A62; --border: #34343A; --border-strong: #707078;
+  --text: #F4F4F5; --muted: #A6A6AE;
+  --brass: #E8AE45; --brass-hover: #F2BF60; --on-brass: #1A1205;
+  --melody: #B7A4F0; --ok: #8CC58A; --warn: #F08A5D; --danger: #F2726B; --danger-fill: #C2343C; --ring: #F2BF60;
+  --shadow-pop: 0 12px 32px rgb(0 0 0 / .5);
+  --shadow-bar: 0 -1px 0 var(--border), 0 -8px 24px rgb(0 0 0 / .4);
   --sec-intro: #A8A29E; --sec-verse: #2DD4BF; --sec-prechorus: #A78BFA; --sec-chorus: #F87171; --sec-bridge: #F472B6;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme='dark']) {
-    --bg: #F3ECDF; --surface: #FFFDF8; --surface-2: #F7F0E3; --surface-3: #EFE4D2;
-    --board: #F1E6D3; --fret: #B48C4E; --border: #D2BFA2; --border-strong: #9C8566;
-    --text: #241A12; --muted: #6B5A4A;
+    --bg: #F4F4F5; --surface: #FFFFFF; --surface-2: #F7F7F8; --surface-3: #ECECEE;
+    --board: #F0F0F2; --fret: #A8A8B0; --border: #DCDCE0; --border-strong: #8A8A93;
+    --text: #18181B; --muted: #5B5B63;
     --brass: #8F5A0E; --brass-hover: #7A4C0B; --on-brass: #FFFFFF;
     --melody: #5E43BD; --ok: #2C6E37; --warn: #A84A22; --danger: #B0222B; --danger-fill: #B0222B; --ring: #8F5A0E;
-    --shadow-pop: 0 12px 28px rgb(70 45 20 / .18);
-    --shadow-bar: 0 -1px 0 var(--border), 0 -6px 20px rgb(70 45 20 / .10);
+    --shadow-pop: 0 12px 28px rgb(0 0 0 / .14);
+    --shadow-bar: 0 -1px 0 var(--border), 0 -6px 20px rgb(0 0 0 / .08);
     --sec-intro: #78716C; --sec-verse: #0F766E; --sec-prechorus: #6D28D9; --sec-chorus: #B91C1C; --sec-bridge: #BE185D;
     color-scheme: light;
   }
 }
 :root[data-theme='light'] {
-  --bg: #F3ECDF; --surface: #FFFDF8; --surface-2: #F7F0E3; --surface-3: #EFE4D2;
-  --board: #F1E6D3; --fret: #B48C4E; --border: #D2BFA2; --border-strong: #9C8566;
-  --text: #241A12; --muted: #6B5A4A;
+  --bg: #F4F4F5; --surface: #FFFFFF; --surface-2: #F7F7F8; --surface-3: #ECECEE;
+  --board: #F0F0F2; --fret: #A8A8B0; --border: #DCDCE0; --border-strong: #8A8A93;
+  --text: #18181B; --muted: #5B5B63;
   --brass: #8F5A0E; --brass-hover: #7A4C0B; --on-brass: #FFFFFF;
   --melody: #5E43BD; --ok: #2C6E37; --warn: #A84A22; --danger: #B0222B; --danger-fill: #B0222B; --ring: #8F5A0E;
-  --shadow-pop: 0 12px 28px rgb(70 45 20 / .18);
-  --shadow-bar: 0 -1px 0 var(--border), 0 -6px 20px rgb(70 45 20 / .10);
+  --shadow-pop: 0 12px 28px rgb(0 0 0 / .14);
+  --shadow-bar: 0 -1px 0 var(--border), 0 -6px 20px rgb(0 0 0 / .08);
   --sec-intro: #78716C; --sec-verse: #0F766E; --sec-prechorus: #6D28D9; --sec-chorus: #B91C1C; --sec-bridge: #BE185D;
   color-scheme: light;
 }
+/* 純黑白：主色＝文字色 */
+:root[data-palette='mono'] { --brass: var(--text); --brass-hover: var(--muted); --on-brass: var(--bg); --ring: var(--text); }
 :root {
   --brass-tint: color-mix(in srgb, var(--brass) 18%, var(--surface-2));
   --font-display: 'Bricolage Grotesque Variable', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;

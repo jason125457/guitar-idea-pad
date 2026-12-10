@@ -51,6 +51,7 @@ function Proto() {
     if (theme === 'auto') delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = theme;
   }, [theme]);
+  document.documentElement.dataset.palette = param('palette', 'neutral');
   return (
     <>
       <cur.C key={`${cur.key}-${demo}`} demo={demo} onDemo={(d) => { setDemo(d); setParam('demo', d); }} />
