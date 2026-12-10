@@ -1,0 +1,45 @@
+/* PROTOTYPE：DESIGN.md 的 token，原樣照抄。正式實作時搬進 styles.css。 */
+:root {
+  --bg: #16110E; --surface: #201915; --surface-2: #2B221C; --surface-3: #362B23;
+  --board: #241A14; --fret: #8A6A3E; --border: #4A3B30; --border-strong: #7A6350;
+  --text: #F3E9DC; --muted: #BBA997;
+  --brass: #E2A740; --brass-hover: #F0BA58; --on-brass: #1E1408;
+  --melody: #B7A4F0; --ok: #8CC58A; --warn: #F08A5D; --danger: #F2726B; --danger-fill: #C2343C; --ring: #F0BA58;
+  --shadow-pop: 0 12px 32px rgb(0 0 0 / .45);
+  --shadow-bar: 0 -1px 0 var(--border), 0 -8px 24px rgb(0 0 0 / .35);
+  --sec-intro: #A8A29E; --sec-verse: #2DD4BF; --sec-prechorus: #A78BFA; --sec-chorus: #F87171; --sec-bridge: #F472B6;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) {
+    --bg: #F3ECDF; --surface: #FFFDF8; --surface-2: #F7F0E3; --surface-3: #EFE4D2;
+    --board: #F1E6D3; --fret: #B48C4E; --border: #D2BFA2; --border-strong: #9C8566;
+    --text: #241A12; --muted: #6B5A4A;
+    --brass: #8F5A0E; --brass-hover: #7A4C0B; --on-brass: #FFFFFF;
+    --melody: #5E43BD; --ok: #2C6E37; --warn: #A84A22; --danger: #B0222B; --danger-fill: #B0222B; --ring: #8F5A0E;
+    --shadow-pop: 0 12px 28px rgb(70 45 20 / .18);
+    --shadow-bar: 0 -1px 0 var(--border), 0 -6px 20px rgb(70 45 20 / .10);
+    --sec-intro: #78716C; --sec-verse: #0F766E; --sec-prechorus: #6D28D9; --sec-chorus: #B91C1C; --sec-bridge: #BE185D;
+    color-scheme: light;
+  }
+}
+:root[data-theme='light'] {
+  --bg: #F3ECDF; --surface: #FFFDF8; --surface-2: #F7F0E3; --surface-3: #EFE4D2;
+  --board: #F1E6D3; --fret: #B48C4E; --border: #D2BFA2; --border-strong: #9C8566;
+  --text: #241A12; --muted: #6B5A4A;
+  --brass: #8F5A0E; --brass-hover: #7A4C0B; --on-brass: #FFFFFF;
+  --melody: #5E43BD; --ok: #2C6E37; --warn: #A84A22; --danger: #B0222B; --danger-fill: #B0222B; --ring: #8F5A0E;
+  --shadow-pop: 0 12px 28px rgb(70 45 20 / .18);
+  --shadow-bar: 0 -1px 0 var(--border), 0 -6px 20px rgb(70 45 20 / .10);
+  --sec-intro: #78716C; --sec-verse: #0F766E; --sec-prechorus: #6D28D9; --sec-chorus: #B91C1C; --sec-bridge: #BE185D;
+  color-scheme: light;
+}
+:root {
+  --brass-tint: color-mix(in srgb, var(--brass) 18%, var(--surface-2));
+  --font-display: 'Bricolage Grotesque Variable', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+  --font-ui: 'Atkinson Hyperlegible Next', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
+  --fs-xs: 12px; --fs-sm: 14px; --fs-md: 16px; --fs-lg: 20px; --fs-xl: 24px; --fs-2xl: 32px; --fs-3xl: 44px;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+  --r-sm: 6px; --r-md: 8px; --r-lg: 10px; --r-xl: 14px; --r-pill: 999px;
+  --dur-fast: 120ms; --dur: 180ms; --dur-slow: 260ms; --ease-out: cubic-bezier(.2, .8, .2, 1);
+}
