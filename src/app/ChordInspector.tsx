@@ -15,6 +15,7 @@ import {
   type Speller,
 } from '../core';
 import { ChordDiagram } from './ChordDiagram';
+import { PanelHead } from './PanelHead';
 import { Fretboard } from './Fretboard';
 
 const EMPTY: Fret[] = [null, null, null, null, null, null];
@@ -136,10 +137,7 @@ export function ChordInspector(p: EditProps | DraftProps) {
   return (
     <section className={p.mode === 'edit' ? 'panel inspector' : 'inspector inspector-bare'} aria-labelledby={p.mode === 'edit' ? 'h-inspector' : undefined}>
       {p.mode === 'edit' && (
-        <div className="insp-head">
-          <h2 id="h-inspector">第 {p.index + 1} 個和弦</h2>
-          <button type="button" className="btn btn-sm btn-ghost insp-x" onClick={p.onClose} aria-label="取消選取，回到加和弦">✕</button>
-        </div>
+        <PanelHead id="h-inspector" title={`第 ${p.index + 1} 個和弦`} close={{ label: '取消選取，回到加和弦', onClick: p.onClose }} />
       )}
 
       <div className="now" aria-live="polite">

@@ -717,13 +717,16 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
   };
   const takes = section.melodyTakes ?? [];
   const takeTime = (t: number) => new Date(t).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
+  // 兩次唱得一模一樣時，只標最新那一次「使用中」
+  const gridJson = JSON.stringify(grid);
+  const currentTake = takes.findIndex((t) => JSON.stringify(t.notes) === gridJson);
   const takeInfos =
     takes.length > 0
       ? takes.map((t, i) => ({
           id: t.id,
           label: `第 ${takes.length - i} 次 · ${takeTime(t.at)}`,
           count: t.notes.length,
-          current: JSON.stringify(t.notes) === JSON.stringify(grid),
+          current: i === currentTake,
         }))
       : grid.length
         ? [{ id: 'current', label: '目前的旋律', count: grid.length, current: true }]
@@ -1087,45 +1090,50 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
           {grid.length > 0 && items.length > 0 && reKey && (
             <div className="reharm" role="group" aria-label="依旋律重新配和弦">
               <span className="reharm-label">依旋律配和弦</span>
-              <div className="seg seg-sm" role="group" aria-label="用哪個調配">
-                {keyOptions.slice(0, 3).map((k) => (
-                  <button
-                    key={`${k.tonic}-${k.mode}`}
-                    type="button"
-                    className={`seg-btn ${sameKey(reKey, k) ? 'is-on' : ''}`}
-                    aria-pressed={sameKey(reKey, k)}
-                    title={`用 ${keyLabel(k)} 重新配`}
-                    onClick={() => reharmonize(k)}
-                  >
-                    {keyLabel(k)}
-                  </button>
-                ))}
-              </div>
-              <select
-                className="input input-sm reharm-key"
-                aria-label="用其他調重新配"
-                value=""
-                onChange={(e) => {
-                  const [t, m] = e.target.value.split('-');
-                  if (e.target.value) reharmonize({ tonic: Number(t), mode: m as 'major' | 'minor' });
-                }}
-              >
-                <option value="">其他調…</option>
-                {(['major', 'minor'] as const).flatMap((m) =>
-                  Array.from({ length: 12 }, (_, t) => (
-                    <option key={`${t}-${m}`} value={`${t}-${m}`}>{keyLabel({ tonic: t, mode: m })}</option>
-                  )),
-                )}
-              </select>
-              <div className="seg seg-sm" role="group" aria-label="和弦的複雜度">
-                <button type="button" className={`seg-btn ${harmStyle === 'simple' ? 'is-on' : ''}`} aria-pressed={harmStyle === 'simple'} onClick={() => setHarmStyle('simple')}>
-                  簡單和弦
-                </button>
-                <button type="button" className={`seg-btn ${harmStyle === 'color' ? 'is-on' : ''}`} aria-pressed={harmStyle === 'color'} onClick={() => setHarmStyle('color')}>
-                  多點色彩
-                </button>
-              </div>
               <button type="button" className="btn btn-sm" onClick={() => reharmonize()}>重新配</button>
+              <details className="reharm-more">
+                <summary>換調、換風格</summary>
+                <div className="reharm-opts">
+                  <div className="seg seg-sm" role="group" aria-label="用哪個調配">
+                    {keyOptions.slice(0, 3).map((k) => (
+                      <button
+                        key={`${k.tonic}-${k.mode}`}
+                        type="button"
+                        className={`seg-btn ${sameKey(reKey, k) ? 'is-on' : ''}`}
+                        aria-pressed={sameKey(reKey, k)}
+                        title={`用 ${keyLabel(k)} 重新配`}
+                        onClick={() => reharmonize(k)}
+                      >
+                        {keyLabel(k)}
+                      </button>
+                    ))}
+                  </div>
+                  <select
+                    className="input input-sm reharm-key"
+                    aria-label="用其他調重新配"
+                    value=""
+                    onChange={(e) => {
+                      const [t, m] = e.target.value.split('-');
+                      if (e.target.value) reharmonize({ tonic: Number(t), mode: m as 'major' | 'minor' });
+                    }}
+                  >
+                    <option value="">其他調…</option>
+                    {(['major', 'minor'] as const).flatMap((m) =>
+                      Array.from({ length: 12 }, (_, t) => (
+                        <option key={`${t}-${m}`} value={`${t}-${m}`}>{keyLabel({ tonic: t, mode: m })}</option>
+                      )),
+                    )}
+                  </select>
+                  <div className="seg seg-sm" role="group" aria-label="和弦的複雜度">
+                    <button type="button" className={`seg-btn ${harmStyle === 'simple' ? 'is-on' : ''}`} aria-pressed={harmStyle === 'simple'} onClick={() => setHarmStyle('simple')}>
+                      簡單和弦
+                    </button>
+                    <button type="button" className={`seg-btn ${harmStyle === 'color' ? 'is-on' : ''}`} aria-pressed={harmStyle === 'color'} onClick={() => setHarmStyle('color')}>
+                      多點色彩
+                    </button>
+                  </div>
+                </div>
+              </details>
               <p className="help reharm-help">聽起來不對就換個調試試；單一小節不滿意，點那個和弦再按「換一個」。</p>
             </div>
           )}
@@ -1174,6 +1182,7 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
             onClear={() => withUndo(`已清除${sectionName}的旋律`, { melodyGrid: undefined, melody: '', melodyTimed: undefined, melodyTakes: undefined })}
             withMelody={withMelody}
             onWithMelody={setWithMelody}
+            next={ghostBars > 0 ? { label: `配上和弦（${ghostBars} 小節）`, onClick: fillFromMelody } : undefined}
           />
         ) : panelMode === 'chord' && selected ? (
           <ChordInspector
@@ -1210,13 +1219,8 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
             onClose={() => setSelId(null)}
           />
         ) : (
-          <>
-          {selected && (
-            <button type="button" className="btn btn-sm btn-ghost pal-back" onClick={() => setPalOpen(false)}>
-              ← 回到第 {selIndex + 1} 個和弦
-            </button>
-          )}
           <ChordPalette
+            back={selected ? { label: `← 回到第 ${selIndex + 1} 個和弦`, onClick: () => setPalOpen(false) } : undefined}
             keyInfo={key}
             keyGuesses={keys}
             keyLock={locked}
@@ -1284,7 +1288,6 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
               }}
             />
           </ChordPalette>
-          </>
         )}
       </aside>
 

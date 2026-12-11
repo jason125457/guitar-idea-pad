@@ -615,4 +615,20 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: /開始唱/ })).toHaveProperty('disabled', false);
     expect(screen.getByLabelText('唱幾小節')).toHaveProperty('value', '4');
   });
+
+  it('shows one clear next step after a melody is in: harmonize it', async () => {
+    render(<App />);
+    await ready();
+    clearSection();
+    fireEvent.change(screen.getByLabelText('指定調性'), { target: { value: '0-major' } });
+    fireEvent.click(screen.getByRole('button', { name: '加入 C' }));
+    fireEvent.click(screen.getByRole('button', { name: '唱旋律' }));
+    const panel = within(screen.getByRole('region', { name: '唱旋律' }));
+    expect(panel.getByRole('listitem', { current: 'step' }).textContent).toContain('唱');
+    fireEvent.change(panel.getByLabelText('或直接打音名'), { target: { value: 'E4 G4 A4 C5 E4 G4 A4 C5' } });
+    fireEvent.click(panel.getByRole('button', { name: '用這些音' }));
+    expect(panel.getByRole('listitem', { current: 'step' }).textContent).toContain('配和弦');
+    fireEvent.click(panel.getByRole('button', { name: '配上和弦（1 小節）' }));
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /^第 2 個和弦 / }).length).toBeGreaterThan(0));
+  });
 });
