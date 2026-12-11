@@ -51,7 +51,29 @@ npm run deploy         # 測試 → 建置（含型別檢查）→ 上傳 dist/ 
 | `src/core/melody.ts` | 音高軌跡 → 音符：過濾、中值濾波、切音、吸附半音／調內音（純函式，可用合成資料測試） |
 | `src/audio/` | 試聽（`sound.ts` 取樣吉他載入與音色、`pluck.ts` 和弦播放含合成備援、`offline.ts` 離線快取）、`pitch.worklet.ts`（AudioWorklet + pitchy）、`pitchTracker.ts`（麥克風／測試訊號 → 音高幀） |
 | `src/lab/` + `pitch-lab.html` | 哼唱音高偵測實驗室：即時音高、軌跡圖、參數調整、切音結果與播放 |
-| `src/app/` | React UI（歌曲側邊欄、歌曲結構條、小節時間軸與播放游標、選中和弦的指法編輯、和弦盤、進階工具） |
+| `src/app/` | React UI：`App.tsx` 組合整個編輯畫面，其餘是各區塊的元件（見下表） |
+| `src/app/styles.css` | 全部樣式；開頭是設計 token（淺色／深色兩組顏色、字級、間距、圓角、動畫速度與曲線），規則見 `DESIGN.md` |
+| `src/app/fonts.ts`、`fonts.css` | 自架字型（Bricolage Grotesque、Atkinson Hyperlegible Next，只載拉丁字母），授權在 `public/licenses/` |
+| `DESIGN.md`、`PRODUCT.md` | 設計系統（配色、字型、版面、動態）與產品定位；改畫面前先看 |
+| `docs/` | 設計檢查報告（`design-audit.md`）、原型比較與結論（`prototype.md`）、改版截圖（`redesign/`） |
+
+### 編輯畫面的元件（`src/app/`）
+
+| 檔案 | 說明 |
+|---|---|
+| `SongSidebar.tsx` | 左邊「我的歌」清單、音色與離線、備份 |
+| `SongStructure.tsx` | 歌曲結構條：段落方塊、拖曳排序、Shift＋點選播放範圍 |
+| `Timeline.tsx` | 指板樣式的小節時間軸：每小節一條琴格線、正在播的和弦亮琥珀色、播放時自動跟著捲；手機上選中和弦的編輯面板展開在那一列下面 |
+| `EmptyStart.tsx` | 空白段落的三個入口：唱一段旋律、貼上和弦進行、從常見進行開始 |
+| `TransportBar.tsx` | 底部固定播放列：播放、範圍、循環、節拍器、速度（手機收進速度按鈕） |
+| `PanelHead.tsx` | 右側面板共用標題列（返回、標題、關閉） |
+| `SingAlong.tsx` | 唱旋律面板：唱 → 確認 → 配和弦三步驟、錄音狀態、唱過的幾次 |
+| `ChordInspector.tsx` | 選中和弦的編輯：跟旋律合不合、按法、拍數、接著可以走 |
+| `ChordPalette.tsx`、`ChordImportPanel.tsx`、`StarterList.tsx` | 加和弦：常用、建議、打字／貼上、自己按，與常見進行 |
+| `UndoToast.tsx` | 刪除、清空後的「復原」提示 |
+| `Icon.tsx` | 介面用的線條圖示 |
+| `useMedia.ts`、`usePlayback.ts`、`useHistory.ts` | 媒體查詢、播放狀態、復原／重做 |
+| `ui.test.tsx`、`singAlong.test.tsx` | 畫面測試（jsdom） |
 
 ## 資料結構
 
