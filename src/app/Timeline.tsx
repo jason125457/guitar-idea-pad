@@ -90,7 +90,7 @@ export function Timeline({ chords, selectedId, pos, onSelect, multiIds = [], onB
   let beat = 0;
   const chordBeats = chords.reduce((n, c) => n + c.beats, 0);
   return (
-    <ol className="tl" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }} aria-label="和弦時間軸（方塊寬度＝拍數）">
+    <ol className="tl" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, ["--bars" as string]: cols / 4 }} aria-label="和弦時間軸（方塊寬度＝拍數）">
       {chords.map((c, i) => {
         const startBeat = beat;
         beat += c.beats;
