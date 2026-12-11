@@ -299,7 +299,11 @@ export function SingAlong(p: Props) {
 
       {recording ? (
         <div className="sing-rec" role="status">
-          <span className="sing-count" aria-label={live.count ? `倒數 ${live.count}` : '錄音中'}>
+          <span className={`rec-badge ${live.count ? 'is-count' : ''}`}>
+            <span className="rec-dot" aria-hidden="true" />
+            {live.count ? '準備' : free ? '哼唱中' : '錄音中'}
+          </span>
+          <span key={live.count || 'live'} className={`sing-count ${live.count ? 'is-count' : ''}`} aria-label={live.count ? `倒數 ${live.count}` : '錄音中'}>
             {live.count ? live.count : live.note || '…'}
           </span>
           {!live.count && (

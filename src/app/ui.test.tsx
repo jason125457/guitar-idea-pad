@@ -362,9 +362,9 @@ describe('App', () => {
     key('y');
     await waitFor(() => expect(chipNames()).toEqual(['C', 'G']));
     // 也有按鈕
-    fireEvent.click(screen.getByRole('button', { name: /^↶/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^復原/ }));
     await waitFor(() => expect(chipNames()).toEqual(['C']));
-    fireEvent.click(screen.getByRole('button', { name: /^↷/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^重做/ }));
     await waitFor(() => expect(chipNames()).toEqual(['C', 'G']));
   });
 

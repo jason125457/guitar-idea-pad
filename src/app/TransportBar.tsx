@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Icon } from './Icon';
 import { BPM_RANGE } from '../core';
 
 export type PlayScope = 'section' | 'from' | 'song';
@@ -55,11 +56,11 @@ export function TransportBar(p: Props) {
       <div className="tbar-in">
         {p.playing ? (
           <button type="button" className="btn btn-primary tp-play" onClick={p.onStop}>
-            <span aria-hidden="true">■</span> 停止
+            <Icon name="stop" /> 停止
           </button>
         ) : (
           <button type="button" className="btn btn-primary tp-play" disabled={!p.canPlay} onClick={p.onPlay} title={p.playLabel}>
-            <span aria-hidden="true">▶</span> <span className="tp-label">{p.playLabel}</span>
+            <Icon name="play" /> <span className="tp-label">{p.playLabel}</span>
           </button>
         )}
         <div className="seg seg-sm tp-scope" role="group" aria-label="播放範圍">
@@ -92,7 +93,7 @@ export function TransportBar(p: Props) {
             onClick={p.onLoop}
             title="循環播放（這段、接著播、整首、選的範圍都適用）"
           >
-            <span aria-hidden="true">⟳</span> 循環
+            <Icon name="loop" /> 循環
           </button>
           <button
             type="button"
@@ -101,7 +102,7 @@ export function TransportBar(p: Props) {
             onClick={p.onMetro}
             title="播放時一起打節拍器（下一次按播放生效）"
           >
-            <span aria-hidden="true">♪</span> 節拍器
+            <Icon name="metronome" /> 節拍器
           </button>
           <label className="bpm">
             <input

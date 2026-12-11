@@ -82,6 +82,7 @@ import { TransportBar } from './TransportBar';
 import { UndoToast } from './UndoToast';
 import { useHistory } from './useHistory';
 import { useMedia } from './useMedia';
+import { Icon } from './Icon';
 import { usePlayback, type PlanItem } from './usePlayback';
 
 const EMPTY: Fret[] = [null, null, null, null, null, null];
@@ -893,6 +894,15 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
   }, []);
   // 換段落就清掉一起選的和弦
   useEffect(() => setMulti([]), [section.id]);
+  // 換段落時編排區淡入一下，看得出內容換了（只動透明度，不移動位置）
+  const firstSection = useRef(true);
+  useEffect(() => {
+    if (firstSection.current) {
+      firstSection.current = false;
+      return;
+    }
+    document.querySelector('.arrange')?.animate?.([{ opacity: 0.35 }, { opacity: 1 }], { duration: 160, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+  }, [section.id]);
 
   // 選中和弦的編輯面板：電腦放右邊，手機直接展開在那一列和弦下面
   const inspector = selected ? (
@@ -928,6 +938,7 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
             onMove={move}
             canMove={{ left: selIndex > 0, right: selIndex < items.length - 1 }}
             onClose={() => setSelId(null)}
+            compact={narrow}
           />
   ) : null;
 
@@ -950,7 +961,7 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
       <div className="app">
       <header className="topbar" ref={topbarRef}>
         <button type="button" className="btn btn-sm btn-ghost nav-btn" aria-expanded={navOpen} onClick={() => setNavOpen(true)}>
-          ☰ 我的歌
+          <Icon name="menu" /> 我的歌
         </button>
         <div className="song-title">
           <label className="sr-only" htmlFor="idea-title">歌名</label>
@@ -976,10 +987,10 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
 
         <div className="hist no-print" role="group" aria-label="編輯紀錄">
           <button type="button" className="btn btn-sm tp-loop" disabled={!history.canUndo} onClick={undoEdit} title="復原上一步（Ctrl／⌘＋Z）">
-            ↶<span className="sr-only">復原</span>
+            <Icon name="undo" /><span className="sr-only">復原</span>
           </button>
           <button type="button" className="btn btn-sm tp-loop" disabled={!history.canRedo} onClick={redoEdit} title="重做（Ctrl／⌘＋Shift＋Z）">
-            ↷<span className="sr-only">重做</span>
+            <Icon name="redo" /><span className="sr-only">重做</span>
           </button>
         </div>
 

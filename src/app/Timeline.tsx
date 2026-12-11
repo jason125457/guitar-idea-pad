@@ -61,6 +61,18 @@ function useColumns(): number {
  */
 export function Timeline({ chords, selectedId, pos, onSelect, multiIds = [], onBeats, onReorder, onSwap, onAdd, addActive, melody = [], ghostBars = 0, inline }: Props) {
   const cols = useColumns();
+  // 播放時，正在播的和弦捲出畫面（或被底部播放列蓋住）就跟過去；使用者不用一直捲
+  const playingId = pos?.itemId;
+  useEffect(() => {
+    if (!playingId) return;
+    const el = document.querySelector<HTMLElement>('.tl-block.is-play');
+    if (!el?.scrollIntoView) return;
+    const r = el.getBoundingClientRect();
+    const bar = document.querySelector('.tbar')?.getBoundingClientRect().top ?? window.innerHeight;
+    if (r.top >= 0 && r.bottom <= bar) return;
+    const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+  }, [playingId]);
   const [drag, setDrag] = useState<{ id: string; over: number | null } | null>(null);
   const dragFrom = drag ? chords.findIndex((c) => c.id === drag.id) : -1;
   // 旋律的高低範圍：至少涵蓋一個八度（置中），只錄了幾個相近的音時，音高差才不會被放大成大跳
