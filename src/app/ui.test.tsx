@@ -291,7 +291,7 @@ describe('App', () => {
     fireEvent.click(await screen.findByRole('button', { name: '加入 G' }));
     fireEvent.click(screen.getByRole('tab', { name: /^主歌/ }));
 
-    const play = () => screen.getByRole('button', { name: /^▶/ });
+    const play = () => within(screen.getByRole('group', { name: '播放' })).getAllByRole('button')[0] as HTMLElement;
     expect(play().textContent).toContain('播放主歌');
 
     // Shift＋點副歌：從主歌播到副歌，結構條上標出範圍

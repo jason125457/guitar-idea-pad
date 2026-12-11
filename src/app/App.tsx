@@ -77,6 +77,7 @@ import { SongStructure } from './SongStructure';
 import { StarterList } from './StarterList';
 import { SoundPanel } from './SoundPanel';
 import { Timeline } from './Timeline';
+import { TransportBar } from './TransportBar';
 import { UndoToast } from './UndoToast';
 import { useHistory } from './useHistory';
 import { usePlayback, type PlanItem } from './usePlayback';
@@ -240,29 +241,16 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
   const searchRef = useRef<HTMLInputElement>(null);
   const playback = usePlayback();
 
-  // 上方播放列的實際高度（視窗窄時會換行變高）：右邊工具欄黏在它下面，才不會被蓋住
+  // 上方標題列的實際高度（視窗窄時會換行變高）：右邊工具欄黏在它下面，才不會被蓋住
   const shellRef = useRef<HTMLDivElement>(null);
   const topbarRef = useRef<HTMLElement>(null);
-  /** 手機上播放列不固定在上面；捲到看不見時改用右下角的浮動播放鍵 */
-  const [topbarHidden, setTopbarHidden] = useState(false);
   useEffect(() => {
     const bar = topbarRef.current;
     const shell = shellRef.current;
-    if (!bar || !shell) return;
-    const ro =
-      typeof ResizeObserver === 'function'
-        ? new ResizeObserver(() => shell.style.setProperty('--topbar-h', `${Math.round(bar.getBoundingClientRect().height)}px`))
-        : undefined;
-    ro?.observe(bar);
-    const io =
-      typeof IntersectionObserver === 'function'
-        ? new IntersectionObserver(([e]) => setTopbarHidden(!!e && !e.isIntersecting))
-        : undefined;
-    io?.observe(bar);
-    return () => {
-      ro?.disconnect();
-      io?.disconnect();
-    };
+    if (!bar || !shell || typeof ResizeObserver !== 'function') return;
+    const ro = new ResizeObserver(() => shell.style.setProperty('--topbar-h', `${Math.round(bar.getBoundingClientRect().height)}px`));
+    ro.observe(bar);
+    return () => ro.disconnect();
   }, []);
   // 手機（單欄）上工具欄在時間軸下面：點了和弦、打開加和弦或唱旋律時，捲到看得到工具欄的地方
   const sideRef = useRef<HTMLElement>(null);
@@ -838,6 +826,16 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
   const rangeLabel = rangeActive
     ? `${names[(playList[0] as { id: string }).id] ?? ''} → ${names[(playList[playList.length - 1] as { id: string }).id] ?? ''}`
     : '';
+  const startAt = selIndex > 0 ? `第 ${selIndex + 1} 個` : '';
+  const playLabel = rangeActive
+    ? `${startAt ? `從${startAt}` : ''}播放 ${rangeLabel}`
+    : scope === 'song'
+      ? `${startAt ? `從${sectionName}${startAt}` : ''}播放整首`
+      : scope === 'from'
+        ? `從${sectionName}${startAt}播到結尾`
+        : startAt
+          ? `從${startAt}播放`
+          : `播放${sectionName}`;
   const moveSectionBy = (dir: -1 | 1) => {
     const idx = idea.sections.findIndex((x) => x.id === section.id);
     store.updateActive((i) => moveSectionTo(i, section.id, idx + dir));
@@ -921,44 +919,6 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
             {songLen.beats > 0 ? `${idea.sections.length} 段 · ${Math.round(songLen.beats / 4)} 小節 · 約 ${formatDuration(songLen.seconds)}` : `${idea.sections.length} 段`}
             <span className="save" role="status">{saveText(saveState, persistent)}</span>
           </p>
-        </div>
-
-        <div className="transport" role="group" aria-label="播放">
-          {playback.mode ? (
-            <button type="button" className="btn btn-primary tp-play" onClick={playback.stop}>■ 停止</button>
-          ) : (
-            <button type="button" className="btn btn-primary tp-play" disabled={!canPlay} onClick={playNow}>
-              ▶ {rangeActive ? `${selIndex > 0 ? `從第 ${selIndex + 1} 個` : ''}播放 ${rangeLabel}` : scope === 'song' ? `${selIndex > 0 ? `從${sectionName}第 ${selIndex + 1} 個` : ''}播放整首` : scope === 'from' ? `從${sectionName}${selIndex > 0 ? `第 ${selIndex + 1} 個` : ''}播到結尾` : selIndex > 0 ? `從第 ${selIndex + 1} 個播放` : `播放${sectionName}`}
-            </button>
-          )}
-          <div className="seg seg-sm" role="group" aria-label="播放範圍">
-            <button type="button" className={`seg-btn ${scope === 'section' && !rangeActive ? 'is-on' : ''}`} aria-pressed={scope === 'section' && !rangeActive} onClick={() => { setScope('section'); setRangeTo(null); }}>這段</button>
-            <button type="button" className={`seg-btn ${scope === 'from' && !rangeActive ? 'is-on' : ''}`} aria-pressed={scope === 'from' && !rangeActive} onClick={() => { setScope('from'); setRangeTo(null); }}>接著播</button>
-            <button type="button" className={`seg-btn ${scope === 'song' && !rangeActive ? 'is-on' : ''}`} aria-pressed={scope === 'song' && !rangeActive} onClick={() => { setScope('song'); setRangeTo(null); }}>整首</button>
-          </div>
-          <button type="button" className={`btn btn-sm tp-loop ${loop ? 'is-active' : ''}`} aria-pressed={loop} onClick={() => setLoop((l) => !l)} title="循環播放（這段、接著播、整首、選的範圍都適用）">
-            ⟳<span className="sr-only">循環</span>
-          </button>
-          <button type="button" className={`btn btn-sm tp-loop ${metro ? 'is-active' : ''}`} aria-pressed={metro} onClick={() => setMetro((m) => !m)} title="播放時一起打節拍器（下一次按播放生效）">
-            ♪<span className="sr-only">節拍器</span>
-          </button>
-          <label className="bpm">
-            <input
-              type="number"
-              inputMode="numeric"
-              className="input input-sm mono"
-              min={BPM_RANGE[0]}
-              max={BPM_RANGE[1]}
-              value={bpmText}
-              onChange={(e) => setBpmText(e.target.value)}
-              onBlur={commitBpm}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') commitBpm();
-              }}
-              aria-label={`${sectionName}的速度（BPM）`}
-            />
-            <span aria-hidden="true">BPM</span>
-          </label>
         </div>
 
         <div className="hist no-print" role="group" aria-label="編輯紀錄">
@@ -1426,17 +1386,27 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
       )}
       </div>
 
-      {topbarHidden && view === 'edit' && (
-        <button
-          type="button"
-          className={`fab-play btn btn-primary ${undo ? 'with-toast' : ''}`}
-          disabled={!playback.mode && !canPlay}
-          onClick={() => keysRef.current.toggle()}
-          aria-label={playback.mode ? '停止' : '播放'}
-        >
-          {playback.mode ? '■' : '▶'}
-        </button>
-      )}
+      <TransportBar
+        playing={!!playback.mode}
+        canPlay={canPlay}
+        onPlay={playNow}
+        onStop={playback.stop}
+        playLabel={playLabel}
+        scope={scope}
+        rangeActive={rangeActive}
+        onScope={(s) => {
+          setScope(s);
+          setRangeTo(null);
+        }}
+        loop={loop}
+        onLoop={() => setLoop((l) => !l)}
+        metro={metro}
+        onMetro={() => setMetro((m) => !m)}
+        bpmText={bpmText}
+        onBpmText={setBpmText}
+        onBpmCommit={commitBpm}
+        sectionName={sectionName}
+      />
 
       {undo && (
         <UndoToast

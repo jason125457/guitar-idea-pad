@@ -264,7 +264,7 @@ main { display: grid; gap: var(--s5); }
 
 /* ── 復原提示 ── */
 .toast {
-  position: fixed; left: 50%; bottom: calc(var(--s4) + env(safe-area-inset-bottom, 0px)); z-index: 100;
+  position: fixed; left: 50%; bottom: calc(var(--tbar-h) + var(--s3) + env(safe-area-inset-bottom, 0px)); z-index: 100;
   transform: translateX(-50%); width: min(560px, calc(100vw - 2 * var(--s4)));
   display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s2) var(--s2) var(--s4);
   background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 12px;
@@ -652,20 +652,39 @@ main { display: grid; gap: var(--s5); }
 .mel-tag-stable { color: var(--ok); }
 .mel-tag-color { color: var(--violet); }
 
-/* ── 版面：固定的上方播放列、左邊編曲、右邊工具欄 ── */
-.app { max-width: 1480px; }
+/* ── 版面：上方標題列、底部固定播放列、左邊編曲、右邊工具欄 ── */
+.app { max-width: 1480px; padding-bottom: calc(var(--tbar-h) + var(--s6) + env(safe-area-inset-bottom, 0px)); }
+:root { --tbar-h: 64px; }
 .topbar {
-  position: sticky; top: 0; z-index: 20; margin: calc(-1 * var(--s4)) calc(-1 * var(--s4)) 0; padding: var(--s3) var(--s4);
-  display: flex; align-items: center; gap: var(--s2) var(--s4); flex-wrap: wrap;
-  background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 20; margin: calc(-1 * var(--s4)) calc(-1 * var(--s4)) 0; padding: var(--s2) var(--s4);
+  min-height: 56px; display: flex; align-items: center; gap: var(--s2) var(--s4); flex-wrap: wrap;
+  background: var(--bg); border-bottom: 1px solid var(--border);
 }
 .topbar .song-title { flex: 1 1 220px; }
-.topbar .song-name { font-size: 22px; }
-.topbar .transport { margin: 0; padding: 0; border: 0; gap: var(--s2); }
-.topbar .tp-play { min-width: 150px; }
-.topbar .bpm .input-sm { width: 72px; min-height: 40px; }
+.topbar .song-name { font-size: 22px; line-height: 1.25; }
+.topbar .song-meta { font-size: 13px; }
 .tp-loop { min-width: 44px; font-size: 18px; }
 .seg-sm .seg-btn { min-height: 40px; padding: 0 var(--s3); font-size: 13px; }
+.hist { display: flex; gap: var(--s1); }
+
+/* 底部播放列：不管捲到哪裡，播放鍵都在同一個位置 */
+.tbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 25;
+  background: var(--surface); border-top: 1px solid var(--border);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (min-width: 1200px) { .tbar { left: 272px; } }
+.tbar-in {
+  max-width: 1480px; margin: 0 auto; height: var(--tbar-h); padding: 0 var(--s4);
+  display: flex; align-items: center; gap: var(--s3);
+}
+.tbar .tp-play { min-width: 180px; max-width: 340px; white-space: nowrap; overflow: hidden; display: inline-flex; align-items: center; gap: var(--s2); }
+.tbar .tp-label { overflow: hidden; text-overflow: ellipsis; }
+.tp-extra { display: flex; align-items: center; gap: var(--s2); margin-left: auto; }
+.tp-toggle { display: inline-flex; align-items: center; gap: var(--s1); }
+.tp-toggle.is-active { background: var(--brass-tint); }
+.tp-extra .bpm .input-sm { width: 72px; min-height: 44px; }
+.tp-more { display: none; }
 
 .ws { display: grid; gap: var(--s5); align-items: start; }
 .ws-main { display: grid; gap: var(--s4); min-width: 0; }
@@ -675,23 +694,27 @@ main { display: grid; gap: var(--s5); }
   .ws { grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: auto 1fr; }
   .ws-side { grid-column: 2; grid-row: 1 / span 2; }
   .ws > .more-tools { grid-column: 1; grid-row: 2; }
-  /* --topbar-h 由程式量出上方播放列的實際高度（換行時會變高），工具欄才不會被它蓋住 */
+  /* --topbar-h 由程式量出上方標題列的實際高度；底部再扣掉播放列 */
   .ws-side {
-    position: sticky; top: calc(var(--topbar-h, 72px) + var(--s3)); max-height: calc(100dvh - var(--topbar-h, 72px) - var(--s5));
+    position: sticky; top: calc(var(--topbar-h, 56px) + var(--s3));
+    max-height: calc(100dvh - var(--topbar-h, 56px) - var(--tbar-h) - var(--s5));
     overflow-y: auto; overscroll-behavior: contain; border-radius: var(--radius);
   }
 }
-/* 手機：播放列不固定在上面（固定的話會吃掉四分之一個螢幕），捲下去時改用右下角的浮動播放鍵 */
-.hist { display: flex; gap: var(--s1); }
-.fab-play { display: none; }
+/* 手機：標題列不固定（省空間）；播放列留在底部，循環／節拍器／速度收進右邊的按鈕 */
 @media (max-width: 719px) {
-  .topbar { position: static; backdrop-filter: none; }
-  .fab-play {
-    display: inline-flex; align-items: center; justify-content: center; position: fixed; z-index: 90;
-    right: var(--s4); bottom: calc(var(--s4) + env(safe-area-inset-bottom, 0px)); width: 56px; height: 56px; padding: 0;
-    border-radius: 50%; font-size: 20px; box-shadow: var(--shadow-pop);
+  .topbar { position: static; }
+  .tbar-in { gap: var(--s2); padding: 0 var(--s3); }
+  .tbar .tp-play { flex: 1 1 auto; min-width: 0; max-width: none; padding: 0 var(--s3); }
+  .tp-scope .seg-btn { min-height: 44px; padding: 0 10px; }
+  .tp-more { display: inline-flex; align-items: center; gap: 3px; flex: none; padding: 0 var(--s2); }
+  .tp-more-unit { font-size: 12px; color: var(--muted); }
+  .tp-extra {
+    display: none; position: absolute; right: var(--s3); bottom: calc(100% + var(--s2));
+    flex-direction: column; align-items: stretch; gap: var(--s2); padding: var(--s3);
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-lg, 12px); box-shadow: var(--shadow-pop);
   }
-  .fab-play.with-toast { bottom: calc(var(--s4) + 72px + env(safe-area-inset-bottom, 0px)); }
+  .tp-extra.is-open { display: flex; }
 }
 .ws-side > .panel { margin: 0; }
 .pal-back { margin-bottom: var(--s2); }
