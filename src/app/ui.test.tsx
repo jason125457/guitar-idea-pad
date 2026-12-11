@@ -639,4 +639,27 @@ describe('App', () => {
     fireEvent.click(panel.getByRole('button', { name: '配上和弦（1 小節）' }));
     await waitFor(() => expect(screen.getAllByRole('button', { name: /^第 2 個和弦 / }).length).toBeGreaterThan(0));
   });
+
+  it('on a phone, opens the chord editor right under the tapped chord instead of the side panel', async () => {
+    // 假裝是手機：寬度 < 720（一列兩小節）也 < 1024（單欄）
+    const mm = (q: string) =>
+      ({ matches: /max-width: 1023px/.test(q), media: q, addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList;
+    vi.stubGlobal('matchMedia', vi.fn(mm));
+    try {
+      render(<App />);
+      await ready();
+      clearSection();
+      fireEvent.click(await screen.findByRole('button', { name: /載入範例/ }));
+      await waitFor(() => expect(chipNames().length).toBeGreaterThan(0));
+      fireEvent.click(screen.getByRole('button', { name: /^第 1 個和弦/ }));
+      const inline = document.querySelector('.tl .tl-inline');
+      expect(inline?.querySelector('#h-inspector')?.textContent).toBe('第 1 個和弦');
+      expect(document.querySelector('.ws-side #h-inspector')).toBeNull();
+      // 關掉就收起來
+      fireEvent.click(within(inline as HTMLElement).getByRole('button', { name: '取消選取，回到加和弦' }));
+      expect(document.querySelector('.tl-inline')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

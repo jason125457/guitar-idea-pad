@@ -81,6 +81,7 @@ import { Timeline } from './Timeline';
 import { TransportBar } from './TransportBar';
 import { UndoToast } from './UndoToast';
 import { useHistory } from './useHistory';
+import { useMedia } from './useMedia';
 import { usePlayback, type PlanItem } from './usePlayback';
 
 const EMPTY: Fret[] = [null, null, null, null, null, null];
@@ -253,6 +254,13 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
     ro.observe(bar);
     return () => ro.disconnect();
   }, []);
+  /** 手機（單欄）：和弦的編輯面板展開在時間軸裡 */
+  const narrow = useMedia('(max-width: 1023px)');
+  const revealInline = () =>
+    requestAnimationFrame(() => {
+      const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      document.querySelector('.tl-inline')?.scrollIntoView?.({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+    });
   // 手機（單欄）上工具欄在時間軸下面：點了和弦、打開加和弦或唱旋律時，捲到看得到工具欄的地方
   const sideRef = useRef<HTMLElement>(null);
   const revealSide = () =>
@@ -535,7 +543,10 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
       return;
     }
     setMulti([]);
-    if (selId !== id) revealSide();
+    if (selId !== id) {
+      if (narrow) revealInline();
+      else revealSide();
+    }
     setSelId((cur) => (cur === id ? null : id));
   };
 
@@ -862,7 +873,7 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
       if (t?.closest('input, textarea, select, [contenteditable="true"]')) return;
       if (e.code === 'Space' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         // 按鈕、連結本來就用空白鍵觸發；只有時間軸方塊和結構條（點選用的）改成播放
-        if (t?.closest('button, a, summary') && !t.closest('.tl, .st-strip')) return;
+        if (t?.closest('button, a, summary') && (!t.closest('.tl, .st-strip') || t.closest('.tl-inline'))) return;
         e.preventDefault();
         keysRef.current.toggle();
       } else if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key.toLowerCase() === 'z' || (e.key === 'y' && !e.shiftKey))) {
@@ -882,6 +893,43 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
   }, []);
   // 換段落就清掉一起選的和弦
   useEffect(() => setMulti([]), [section.id]);
+
+  // 選中和弦的編輯面板：電腦放右邊，手機直接展開在那一列和弦下面
+  const inspector = selected ? (
+          <ChordInspector
+            key={selected.id}
+            mode="edit"
+            index={selIndex}
+            frets={selected.frets}
+            onFrets={(f) => updateItem(selected.id, { frets: f })}
+            speller={key ? speller : undefined}
+            roman={roleText(selInfo)}
+            tagText={theory && selInfo ? tagLabel(selInfo) : ''}
+            tagClass={`tag-${selInfo?.tag ?? 'chromatic'}`}
+            beats={beatsOf(selected)}
+            onBeats={(n) => updateItem(selected.id, { beats: n })}
+            shapes={shapes}
+            onPickShape={pickShape}
+            {...(selMelody ? { melody: selMelody } : {})}
+            onPlay={() => playChords([midisOfFrets(selected.frets)], 1.6)}
+            next={suggestions.map((s) => ({
+              key: s.mood,
+              symbol: s.symbol,
+              roman: roleOf(s.chord),
+              reason: s.reason,
+              onHear: () => playSuggestion(s),
+              onInsert: () => addSuggestion(s),
+            }))}
+            onMoreChords={() => {
+              setPalTab('common');
+              setPalOpen(true);
+            }}
+            onDelete={() => remove(selected.id)}
+            onMove={move}
+            canMove={{ left: selIndex > 0, right: selIndex < items.length - 1 }}
+            onClose={() => setSelId(null)}
+          />
+  ) : null;
 
   return (
     <div className="shell" ref={shellRef}>
@@ -1054,6 +1102,7 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
             multiIds={multiIds.length > 1 ? multiIds : []}
             onAdd={() => openAdd('common')}
             addActive={panelMode === 'add'}
+            inline={narrow && panelMode === 'chord' ? inspector : undefined}
           />
 
           <div className="arr-actions">
@@ -1198,39 +1247,7 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
             next={ghostBars > 0 ? { label: `配上和弦（${ghostBars} 小節）`, onClick: fillFromMelody } : undefined}
           />
         ) : panelMode === 'chord' && selected ? (
-          <ChordInspector
-            key={selected.id}
-            mode="edit"
-            index={selIndex}
-            frets={selected.frets}
-            onFrets={(f) => updateItem(selected.id, { frets: f })}
-            speller={key ? speller : undefined}
-            roman={roleText(selInfo)}
-            tagText={theory && selInfo ? tagLabel(selInfo) : ''}
-            tagClass={`tag-${selInfo?.tag ?? 'chromatic'}`}
-            beats={beatsOf(selected)}
-            onBeats={(n) => updateItem(selected.id, { beats: n })}
-            shapes={shapes}
-            onPickShape={pickShape}
-            {...(selMelody ? { melody: selMelody } : {})}
-            onPlay={() => playChords([midisOfFrets(selected.frets)], 1.6)}
-            next={suggestions.map((s) => ({
-              key: s.mood,
-              symbol: s.symbol,
-              roman: roleOf(s.chord),
-              reason: s.reason,
-              onHear: () => playSuggestion(s),
-              onInsert: () => addSuggestion(s),
-            }))}
-            onMoreChords={() => {
-              setPalTab('common');
-              setPalOpen(true);
-            }}
-            onDelete={() => remove(selected.id)}
-            onMove={move}
-            canMove={{ left: selIndex > 0, right: selIndex < items.length - 1 }}
-            onClose={() => setSelId(null)}
-          />
+          narrow ? null : inspector
         ) : (
           <ChordPalette
             back={selected ? { label: `← 回到第 ${selIndex + 1} 個和弦`, onClick: () => setPalOpen(false) } : undefined}

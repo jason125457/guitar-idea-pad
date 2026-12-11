@@ -958,3 +958,11 @@ main { display: grid; gap: var(--s5); }
   .entr-btn { min-height: 76px; grid-template-columns: auto 1fr; column-gap: var(--s3); align-items: center; padding: var(--s3) var(--s4); }
   .entr-btn svg { grid-row: span 2; margin: 0; }
 }
+
+/* ── 手機：和弦編輯面板展開在選中那一列的下面 ── */
+.tl-inline { padding: 0 5px; min-width: 0; }
+.tl-inline > .panel { margin: 0; border-color: var(--brass); box-shadow: var(--shadow-pop); }
+@media (prefers-reduced-motion: no-preference) {
+  .tl-inline > .panel { animation: tl-inline-in 160ms ease-out; }
+}
+@keyframes tl-inline-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
