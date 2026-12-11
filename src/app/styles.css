@@ -934,3 +934,27 @@ main { display: grid; gap: var(--s5); }
 .reharm-more > summary { cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; font-size: 14px; color: var(--muted); }
 .reharm-more > summary:hover { color: var(--text); }
 .reharm-opts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding-top: var(--s1); }
+
+/* ── 空白段落：三個大入口 ── */
+.entr { display: grid; gap: var(--s3); margin-top: var(--s4); }
+.entr-q { margin: 0; font: 700 18px/1.3 var(--font-display); color: var(--text); }
+.arrange .entr .entr-q { margin: 0; color: var(--text); }
+.entr-list { display: grid; gap: var(--s3); grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.entr-btn {
+  display: grid; align-content: start; justify-items: start; gap: var(--s1); min-height: 128px; padding: var(--s4);
+  text-align: left; border-radius: var(--r-xl); border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+  cursor: pointer; transition: border-color 150ms, background-color 150ms;
+}
+.entr-btn:hover { border-color: var(--brass); }
+.entr-btn.is-on { border-color: var(--brass); background: var(--brass-tint); }
+.entr-btn svg { color: var(--brass); margin-bottom: var(--s1); }
+.entr-btn b { font: 700 17px/1.3 var(--font-display); }
+.entr-btn span { font-size: 14px; color: var(--muted); }
+.entr-starters { padding-top: var(--s2); }
+.entr-example { justify-self: start; color: var(--muted); }
+@media (max-width: 719px) {
+  /* 手機：三個入口疊成一欄，圖示放左邊，省高度 */
+  .entr-list { grid-template-columns: 1fr; }
+  .entr-btn { min-height: 76px; grid-template-columns: auto 1fr; column-gap: var(--s3); align-items: center; padding: var(--s3) var(--s4); }
+  .entr-btn svg { grid-row: span 2; margin: 0; }
+}

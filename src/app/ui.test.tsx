@@ -526,6 +526,13 @@ describe('App', () => {
     clearSection();
     // 空白段落：換到 G 大調，套用「流行萬用」
     const empty = within(document.querySelector('.arrange .empty') as HTMLElement);
+    // 三個入口：唱、貼、套常見進行；按第三個才展開清單
+    expect(empty.getByRole('button', { name: /唱一段旋律/ })).toBeTruthy();
+    expect(empty.getByRole('button', { name: /貼上和弦進行/ })).toBeTruthy();
+    fireEvent.click(empty.getByRole('button', { name: /貼上和弦進行/ }));
+    expect(screen.getByRole('tab', { name: '打字／貼上' }).getAttribute('aria-selected')).toBe('true');
+    expect(document.getElementById('import-text')).toBeTruthy();
+    fireEvent.click(empty.getByRole('button', { name: /從常見進行開始/ }));
     fireEvent.click(empty.getByRole('button', { name: 'G 大調' }));
     fireEvent.click(empty.getByRole('button', { name: /^用這組流行萬用：G – D – Em – C$/ }));
     await waitFor(() => expect(chipNames()).toEqual(['G', 'D', 'Em', 'C']));
@@ -534,6 +541,7 @@ describe('App', () => {
     expect(screen.getByText(/已套用「流行萬用」/)).toBeTruthy();
 
     // 已有和弦：和弦盤的「常用」分頁也有，會接在後面
+    tab('常用');
     const pal = within(document.querySelector('.palette') as HTMLElement);
     fireEvent.click(pal.getByRole('button', { name: /^加進來三個和弦：G – C – D – C$/ }));
     await waitFor(() => expect(chipNames()).toEqual(['G', 'D', 'Em', 'C', 'G', 'C', 'D', 'C']));
@@ -558,7 +566,7 @@ describe('App', () => {
     render(<App />);
     await ready();
     clearSection();
-    fireEvent.click(screen.getByRole('button', { name: '唱旋律' }));
+    fireEvent.click(screen.getByRole('button', { name: /^唱(一段)?旋律/ }));
     fireEvent.change(screen.getByLabelText('或直接打音名'), { target: { value: 'E4 G4 A4 C5' } });
     fireEvent.click(screen.getByRole('button', { name: '用這些音' }));
     await waitFor(() => expect(document.querySelectorAll('.tl-note').length).toBe(4));
@@ -574,7 +582,7 @@ describe('App', () => {
     render(<App />);
     await ready();
     clearSection();
-    fireEvent.click(screen.getByRole('button', { name: '唱旋律' }));
+    fireEvent.click(screen.getByRole('button', { name: /^唱(一段)?旋律/ }));
     // 小星星
     fireEvent.change(screen.getByLabelText('或直接打音名'), { target: { value: 'C4 C4 G4 G4 A4 A4 G4 G4 F4 F4 E4 E4 D4 D4 C4 C4' } });
     fireEvent.click(screen.getByRole('button', { name: '用這些音' }));
@@ -607,7 +615,7 @@ describe('App', () => {
     render(<App />);
     await ready();
     clearSection();
-    fireEvent.click(screen.getByRole('button', { name: '唱旋律' }));
+    fireEvent.click(screen.getByRole('button', { name: /^唱(一段)?旋律/ }));
     // 預設是自由哼；切到「跟節拍器」才要選唱幾小節
     expect(screen.getByRole('button', { name: /開始哼/ })).toHaveProperty('disabled', false);
     fireEvent.click(screen.getByRole('button', { name: '跟節拍器' }));
@@ -622,7 +630,7 @@ describe('App', () => {
     clearSection();
     fireEvent.change(screen.getByLabelText('指定調性'), { target: { value: '0-major' } });
     fireEvent.click(screen.getByRole('button', { name: '加入 C' }));
-    fireEvent.click(screen.getByRole('button', { name: '唱旋律' }));
+    fireEvent.click(screen.getByRole('button', { name: /^唱(一段)?旋律/ }));
     const panel = within(screen.getByRole('region', { name: '唱旋律' }));
     expect(panel.getByRole('listitem', { current: 'step' }).textContent).toContain('唱');
     fireEvent.change(panel.getByLabelText('或直接打音名'), { target: { value: 'E4 G4 A4 C5 E4 G4 A4 C5' } });

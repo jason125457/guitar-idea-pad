@@ -68,6 +68,7 @@ import { BackupPanel } from './BackupPanel';
 import { ChordImportPanel } from './ChordImportPanel';
 import { ChordInspector } from './ChordInspector';
 import { ChordPalette, type PaletteTab } from './ChordPalette';
+import { EmptyStart } from './EmptyStart';
 import { SectionMenu } from './SectionMenu';
 import { StrumEditor } from './StrumEditor';
 import { SongSidebar, formatDuration } from './SongSidebar';
@@ -450,7 +451,7 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
     withUndo(`已套用「${st.name}」，可以點任何一個和弦來改`, { progression: added, keyLock: { tonic, mode: 'major' } });
     setSelId(null);
   };
-  const starterList = (compact: boolean) => (
+  const starterList = (compact: boolean, title?: string) => (
     <StarterList
       tonic={starterTonic}
       onTonic={setStarterTonic}
@@ -458,6 +459,7 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
       onUse={useStarter}
       useLabel={items.length ? '加進來' : '用這組'}
       compact={compact}
+      {...(title ? { title } : {})}
     />
   );
   const addSuggestion = (s: Suggestion) => insert(voiceFor(s.chord, items[insertAt - 1]?.frets) ?? s.frets);
@@ -1055,6 +1057,8 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
           />
 
           <div className="arr-actions">
+            {/* 空白段落由下面的「唱一段旋律」入口負責，這裡不重複 */}
+            {!(items.length === 0 && grid.length === 0) && (
             <button
               type="button"
               className={`btn ${panelMode === 'sing' ? 'is-active' : ''}`}
@@ -1070,6 +1074,7 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
               </svg>
               唱旋律
             </button>
+            )}
             {copyItems.length > 0 && (
               <button type="button" className="btn" onClick={copyChords} title="Ctrl／⌘＋C">
                 複製 {copyItems.length} 個和弦
@@ -1139,13 +1144,21 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
           )}
 
           {items.length === 0 && grid.length === 0 && (
-            <div className="empty">
-              {starterList(false)}
-              <p>也可以從右邊一個一個點和弦加進來，或按「唱旋律」先把旋律唱下來。</p>
-              <button type="button" className="btn btn-sm btn-ghost" onClick={() => patch({ progression: EXAMPLE.map((f) => ({ id: newId('c'), frets: [...f] })) })}>
-                載入範例聽聽看
-              </button>
-            </div>
+            <EmptyStart
+              key={section.id}
+              sectionName={sectionName}
+              onSing={() => {
+                setSelId(null);
+                setSingOpen(true);
+                revealSide();
+              }}
+              onPaste={() => {
+                openAdd('type');
+                requestAnimationFrame(() => document.getElementById('import-text')?.focus({ preventScroll: true }));
+              }}
+              starters={starterList(false, '挑一組常見的進行，先聽再用')}
+              onExample={() => patch({ progression: EXAMPLE.map((f) => ({ id: newId('c'), frets: [...f] })) })}
+            />
           )}
           {notice && <p className="notice err" role="alert">{notice}</p>}
         </section>
