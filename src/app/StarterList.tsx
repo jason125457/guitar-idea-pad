@@ -10,18 +10,20 @@ interface Props {
   useLabel: string;
   /** compact：放在右邊的和弦盤裡，窄一點 */
   compact?: boolean;
+  /** 清單標題；從空白段落的入口打開時用比較短的 */
+  title?: string;
 }
 
 /**
  * 起手式：幾組常見的和弦進行，先聽、喜歡就整組放進段落，之後再一個一個改。
  * 給還不知道要用哪些和弦的人一個起點。
  */
-export function StarterList({ tonic, onTonic, onHear, onUse, useLabel, compact = false }: Props) {
+export function StarterList({ tonic, onTonic, onHear, onUse, useLabel, compact = false, title = '不知道從哪開始？先套一組常見的進行' }: Props) {
   const speller = spellerForKey(tonic, 'major');
   return (
     <div className={`starters ${compact ? 'is-compact' : ''}`}>
       <div className="starters-head">
-        <h3 className="pal-title">不知道從哪開始？先套一組常見的進行</h3>
+        <h3 className="pal-title">{title}</h3>
         <div className="starters-key">
           <span className="starters-key-label" id="starter-key-label">調</span>
           <div className="seg seg-sm" role="group" aria-labelledby="starter-key-label">

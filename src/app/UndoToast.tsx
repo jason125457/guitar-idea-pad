@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Icon } from './Icon';
 
 interface Props {
   message: string;
@@ -14,11 +15,19 @@ export function UndoToast({ message, onUndo, onClose, timeoutMs = 6000 }: Props)
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
 
+  // 切到別的分頁時也暫停：回來時提示還在
+  const [hidden, setHidden] = useState(() => typeof document !== 'undefined' && document.visibilityState === 'hidden');
   useEffect(() => {
-    if (paused) return;
+    const on = () => setHidden(document.visibilityState === 'hidden');
+    document.addEventListener('visibilitychange', on);
+    return () => document.removeEventListener('visibilitychange', on);
+  }, []);
+
+  useEffect(() => {
+    if (paused || hidden) return;
     const t = window.setTimeout(() => closeRef.current(), timeoutMs);
     return () => window.clearTimeout(t);
-  }, [paused, timeoutMs, message]);
+  }, [paused, hidden, timeoutMs, message]);
 
   return (
     <div
@@ -35,7 +44,7 @@ export function UndoToast({ message, onUndo, onClose, timeoutMs = 6000 }: Props)
         復原
       </button>
       <button type="button" className="toast-x" aria-label="關閉提示" onClick={onClose}>
-        ×
+        <Icon name="close" />
       </button>
     </div>
   );

@@ -88,7 +88,7 @@ export function LabApp() {
       const y = (m: number) => h - ((m - lowBound) / (hi - lowBound)) * h;
 
       // 半音格線與 C 音標示
-      g.font = '11px Poppins, system-ui, sans-serif';
+      g.font = "12px 'Atkinson Hyperlegible Next', system-ui, sans-serif";
       g.textBaseline = 'middle';
       for (let m = Math.ceil(lowBound); m <= hi; m++) {
         const isC = m % 12 === 0;

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getContext } from '../audio/context';
 import { onStopAll } from '../audio/pluck';
 import { PitchTracker, TrackerError } from '../audio/pitchTracker';
+import { PanelHead } from './PanelHead';
 import {
   alignFreeMelody,
   hzToMidiFloat,
@@ -58,6 +59,8 @@ interface Props {
   onDone: (notes: BeatNote[]) => void;
   onClear: () => void;
   withMelody: boolean;
+  /** 旋律放好之後的下一步（依旋律配上和弦）；沒有可以配的就不給 */
+  next?: { label: string; onClick: () => void } | undefined;
   onWithMelody: (on: boolean) => void;
   /** 試聽一串音（確認錄音結果時用），會跟這段的和弦一起播 */
   onHearNotes: (notes: BeatNote[], beatSec?: number) => void;
@@ -174,7 +177,7 @@ export function SingAlong(p: Props) {
     if (!review.length) return;
     if (hum && p.onDoneFree) {
       p.onDoneFree(review, hum.bpm);
-      setMessage(`已放進時間軸：${review.length} 個音，速度設成 ${hum.bpm} BPM。可以按「依旋律配上和弦」讓工具先配一版`);
+      setMessage(`已放進時間軸：${review.length} 個音，速度設成 ${hum.bpm} BPM`);
       clearHum();
       setReview([]);
       setPicked(null);
@@ -182,7 +185,7 @@ export function SingAlong(p: Props) {
       return;
     }
     p.onDone(review);
-    setMessage(`已放進時間軸：${review.length} 個音${p.hasChords ? '' : '。可以按「依旋律配上和弦」讓工具先配一版'}`);
+    setMessage(`已放進時間軸：${review.length} 個音`);
     setReview([]);
     setPicked(null);
     setPhase('idle');
@@ -279,16 +282,28 @@ export function SingAlong(p: Props) {
 
   const recording = phase === 'recording';
   const suspects = suspiciousNotes(review, snap ? undefined : p.keyInfo);
+  // 唱 → 確認 → 配和弦：讓人知道自己在哪一步、下一步是什麼
+  const step = phase === 'review' ? 1 : !recording && p.hasMelody && p.next ? 2 : 0;
+  const showNext = phase === 'idle' && !!p.next && p.hasMelody;
   return (
     <section className="panel sing-panel" aria-labelledby="h-sing">
-      <div className="insp-head">
-        <h2 id="h-sing">唱旋律</h2>
-        <button type="button" className="btn btn-sm btn-ghost insp-x" onClick={p.onClose} disabled={recording} aria-label="關閉，回到加和弦">✕</button>
-      </div>
+      <PanelHead id="h-sing" title="唱旋律" close={{ label: '關閉，回到加和弦', onClick: p.onClose, disabled: recording }} />
+      <ol className="steps" aria-label="步驟">
+        {['唱', '確認', '配和弦'].map((t, i) => (
+          <li key={t} className={`step ${i === step ? 'is-now' : ''} ${i < step ? 'is-done' : ''}`} aria-current={i === step ? 'step' : undefined}>
+            <span className="step-n" aria-hidden="true">{i + 1}</span>
+            {t}
+          </li>
+        ))}
+      </ol>
 
       {recording ? (
         <div className="sing-rec" role="status">
-          <span className="sing-count" aria-label={live.count ? `倒數 ${live.count}` : '錄音中'}>
+          <span className={`rec-badge ${live.count ? 'is-count' : ''}`}>
+            <span className="rec-dot" aria-hidden="true" />
+            {live.count ? '準備' : free ? '哼唱中' : '錄音中'}
+          </span>
+          <span key={live.count || 'live'} className={`sing-count ${live.count ? 'is-count' : ''}`} aria-label={live.count ? `倒數 ${live.count}` : '錄音中'}>
             {live.count ? live.count : live.note || '…'}
           </span>
           {!live.count && (
@@ -395,6 +410,14 @@ export function SingAlong(p: Props) {
         </div>
       ) : (
         <>
+          {showNext && p.next && (
+            <div className="sing-next">
+              <p className="sing-next-text">旋律放好了，下一步讓工具先配一版和弦。</p>
+              <button type="button" className="btn btn-primary sing-go" onClick={p.next.onClick}>
+                {p.next.label}
+              </button>
+            </div>
+          )}
           {!p.hasChords && p.onDoneFree && (
             <div className="seg seg-sm sing-mode" role="group" aria-label="怎麼唱">
               <button type="button" className={`seg-btn ${free ? 'is-on' : ''}`} aria-pressed={free} onClick={() => setMode('free')}>
@@ -442,7 +465,7 @@ export function SingAlong(p: Props) {
               音有點偏時，吸附到 {keyName} 的音
             </label>
           )}
-          <button type="button" className="btn btn-primary sing-go" disabled={phase === 'starting'} onClick={() => void begin()}>
+          <button type="button" className={`btn ${showNext ? '' : 'btn-primary'} sing-go`} disabled={phase === 'starting'} onClick={() => void begin()}>
             <svg className="icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <rect x="9" y="3" width="6" height="11" rx="3" />
               <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />

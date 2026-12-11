@@ -15,6 +15,7 @@ import {
   type Speller,
 } from '../core';
 import { ChordDiagram } from './ChordDiagram';
+import { PanelHead } from './PanelHead';
 import { Fretboard } from './Fretboard';
 
 const EMPTY: Fret[] = [null, null, null, null, null, null];
@@ -54,6 +55,8 @@ interface EditProps extends Common {
   onMove: (dir: -1 | 1) => void;
   canMove: { left: boolean; right: boolean };
   onClose: () => void;
+  /** 手機上展開在時間軸裡：按法只先列兩個，「接著可以走」收起來 */
+  compact?: boolean;
 }
 
 interface DraftProps extends Common {
@@ -69,6 +72,7 @@ interface DraftProps extends Common {
 export function ChordInspector(p: EditProps | DraftProps) {
   const [text, setText] = useState(() => (p.frets.some((f) => f !== null) ? formatFrets(p.frets) : ''));
   const [error, setError] = useState('');
+  const [allShapes, setAllShapes] = useState(false);
 
   // 指法從外面改了（換按法、點指板），文字框跟著更新；正在打的字若已經代表同一個指法就不動
   useEffect(() => {
@@ -136,10 +140,7 @@ export function ChordInspector(p: EditProps | DraftProps) {
   return (
     <section className={p.mode === 'edit' ? 'panel inspector' : 'inspector inspector-bare'} aria-labelledby={p.mode === 'edit' ? 'h-inspector' : undefined}>
       {p.mode === 'edit' && (
-        <div className="insp-head">
-          <h2 id="h-inspector">第 {p.index + 1} 個和弦</h2>
-          <button type="button" className="btn btn-sm btn-ghost insp-x" onClick={p.onClose} aria-label="取消選取，回到加和弦">✕</button>
-        </div>
+        <PanelHead id="h-inspector" title={`第 ${p.index + 1} 個和弦`} close={{ label: '取消選取，回到加和弦', onClick: p.onClose }} />
       )}
 
       <div className="now" aria-live="polite">
@@ -203,7 +204,7 @@ export function ChordInspector(p: EditProps | DraftProps) {
         <div className="shapes">
           <h3 className="shapes-title">按法 <span className="help">點一下就換上，第一個最好接</span></h3>
           <ul className="shapes-list">
-            {p.shapes.map((sh) => {
+            {(p.compact && !allShapes ? p.shapes.slice(0, 2) : p.shapes).map((sh) => {
               const where = sh.position === 0 ? '空弦' : sh.open && sh.position <= 4 ? '開放和弦' : `第 ${sh.position} 品`;
               const desc = `${where} · ${sh.strings} 條弦${sh.barre ? ' · 封閉' : ''}`;
               return (
@@ -228,6 +229,11 @@ export function ChordInspector(p: EditProps | DraftProps) {
               );
             })}
           </ul>
+          {p.compact && !allShapes && p.shapes.length > 2 && (
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setAllShapes(true)}>
+              看全部 {p.shapes.length} 種按法
+            </button>
+          )}
         </div>
       )}
 
@@ -248,6 +254,31 @@ export function ChordInspector(p: EditProps | DraftProps) {
             <button type="button" className="btn btn-sm btn-ghost" disabled={!p.canMove.right} onClick={() => p.onMove(1)} aria-label="往後移一格">後移 →</button>
             <button type="button" className="btn btn-sm btn-ghost insp-del" onClick={p.onDelete} aria-label={`刪除 ${name ?? '這個和弦'}`}>刪除</button>
           </div>
+          {p.compact ? (
+            <details className="insp-next insp-fold">
+              <summary>接著可以走：插在這個和弦後面</summary>
+            {p.next.length > 0 ? (
+              <ul className="pal-sugs">
+                {p.next.slice(0, 3).map((s) => (
+                  <li key={s.key} className="pal-sug">
+                    <div className="pal-sug-head">
+                      <span className="pal-name">{s.symbol}</span>
+                      <span className="chip-roman">{s.roman}</span>
+                    </div>
+                    <p className="pal-reason">{s.reason}</p>
+                    <div className="row">
+                      <button type="button" className="btn btn-sm" onClick={s.onHear} aria-label={`試聽接 ${s.symbol}`}>▶ 試聽</button>
+                      <button type="button" className="btn btn-sm btn-ghost" onClick={s.onInsert} aria-label={`在此後面插入 ${s.symbol}`}>＋ 在此後面插入</button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="help">還判斷不出調性，沒有推薦；可以用下面的完整加和弦盤。</p>
+            )}
+            <button type="button" className="btn btn-sm btn-ghost" onClick={p.onMoreChords}>在這個後面加其他和弦…</button>
+            </details>
+          ) : (
           <div className="insp-next">
             <h3 className="shapes-title">接著可以走 <span className="help">插在這個和弦後面</span></h3>
             {p.next.length > 0 ? (
@@ -271,6 +302,7 @@ export function ChordInspector(p: EditProps | DraftProps) {
             )}
             <button type="button" className="btn btn-sm btn-ghost" onClick={p.onMoreChords}>在這個後面加其他和弦…</button>
           </div>
+          )}
           <details className="insp-more">
             <summary>自己用指板調整</summary>
             {boardEditor}

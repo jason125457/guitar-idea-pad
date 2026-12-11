@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { midiName, type BeatNote, type ChordTag, type MelodyFit } from '../core';
 import type { PlayPos } from './usePlayback';
 
@@ -36,6 +36,8 @@ interface Props {
   melody?: readonly BeatNote[];
   /** 和弦後面還有幾小節只唱了旋律、還沒配和弦 */
   ghostBars?: number;
+  /** 手機：選中和弦的編輯面板，直接展開在那一列的下面 */
+  inline?: ReactNode;
 }
 
 /** 一列放幾拍：桌機四小節（16 拍），手機兩小節（8 拍）。 */
@@ -57,8 +59,20 @@ function useColumns(): number {
  * 小節時間軸：每個和弦方塊的寬度等於它佔的拍數，四拍一小節。
  * 播放時目前的和弦會亮起來，拍點一格一格跟著走（參考 Chordify、Riffstation 的做法）。
  */
-export function Timeline({ chords, selectedId, pos, onSelect, multiIds = [], onBeats, onReorder, onSwap, onAdd, addActive, melody = [], ghostBars = 0 }: Props) {
+export function Timeline({ chords, selectedId, pos, onSelect, multiIds = [], onBeats, onReorder, onSwap, onAdd, addActive, melody = [], ghostBars = 0, inline }: Props) {
   const cols = useColumns();
+  // 播放時，正在播的和弦捲出畫面（或被底部播放列蓋住）就跟過去；使用者不用一直捲
+  const playingId = pos?.itemId;
+  useEffect(() => {
+    if (!playingId) return;
+    const el = document.querySelector<HTMLElement>('.tl-block.is-play');
+    if (!el?.scrollIntoView) return;
+    const r = el.getBoundingClientRect();
+    const bar = document.querySelector('.tbar')?.getBoundingClientRect().top ?? window.innerHeight;
+    if (r.top >= 0 && r.bottom <= bar) return;
+    const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+  }, [playingId]);
   const [drag, setDrag] = useState<{ id: string; over: number | null } | null>(null);
   const dragFrom = drag ? chords.findIndex((c) => c.id === drag.id) : -1;
   // 旋律的高低範圍：至少涵蓋一個八度（置中），只錄了幾個相近的音時，音高差才不會被放大成大跳
@@ -87,10 +101,27 @@ export function Timeline({ chords, selectedId, pos, onSelect, multiIds = [], onB
         })}
     </span>
   );
+  // 算出每個和弦落在第幾列（跟 CSS grid 自動排的方式一樣：放不下就換列），找出選中那一列的最後一個
+  let inlineAfter = -1;
+  if (inline && selectedId) {
+    let col = 0;
+    let row = 0;
+    const rows = chords.map((c) => {
+      const span = Math.min(c.beats, cols);
+      if (col + span > cols) {
+        row += 1;
+        col = 0;
+      }
+      col += span;
+      return row;
+    });
+    const selRow = rows[chords.findIndex((c) => c.id === selectedId)];
+    if (selRow !== undefined) inlineAfter = rows.lastIndexOf(selRow);
+  }
   let beat = 0;
   const chordBeats = chords.reduce((n, c) => n + c.beats, 0);
   return (
-    <ol className="tl" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }} aria-label="和弦時間軸（方塊寬度＝拍數）">
+    <ol className="tl" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, ["--bars" as string]: cols / 4 }} aria-label="和弦時間軸（方塊寬度＝拍數）">
       {chords.map((c, i) => {
         const startBeat = beat;
         beat += c.beats;
@@ -98,8 +129,8 @@ export function Timeline({ chords, selectedId, pos, onSelect, multiIds = [], onB
         const selected = selectedId === c.id;
         const span = Math.min(c.beats, cols);
         return (
+          <Fragment key={c.id}>
           <li
-            key={c.id}
             className={`tl-block tl-tag-${c.tag ?? 'none'} ${selected ? 'is-sel' : ''} ${multiIds.includes(c.id) ? 'is-multi' : ''} ${playing ? 'is-play' : ''} ${startBeat % 4 === 0 ? 'on-bar' : ''} ${drag?.id === c.id ? 'is-dragging' : ''} ${drag && drag.over === i && dragFrom !== i ? (dragFrom > i ? 'drop-before' : 'drop-after') : ''}`}
             style={{ gridColumn: `span ${span}` }}
           >
@@ -165,6 +196,12 @@ export function Timeline({ chords, selectedId, pos, onSelect, multiIds = [], onB
               </span>
             )}
           </li>
+          {i === inlineAfter && (
+            <li className="tl-inline" style={{ gridColumn: '1 / -1' }}>
+              {inline}
+            </li>
+          )}
+          </Fragment>
         );
       })}
       {Array.from({ length: ghostBars }, (_, g) => (

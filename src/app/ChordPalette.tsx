@@ -1,4 +1,5 @@
 import { useState, type ReactNode, type RefObject } from 'react';
+import { PanelHead } from './PanelHead';
 import {
   chordSymbol,
   diatonicChords,
@@ -42,6 +43,8 @@ interface Props {
   suggestions: Suggestion[];
   /** 插入位置的說明，例如「加在 Am7 後面」 */
   insertHint: string;
+  /** 從選中的和弦點「更多和弦」過來時，標題列左上角放「← 回到第 N 個和弦」 */
+  back?: { label: string; onClick: () => void } | undefined;
   /** 和弦旁邊的小標：白話角色（家、展開…）或級數，由外面決定 */
   roleLabel: (c: ChordRef, key: Pick<KeyGuess, 'tonic' | 'mode'>) => string;
   /** 「常用」分頁下方的起手式（常見進行） */
@@ -124,8 +127,7 @@ export function ChordPalette(p: Props) {
 
   return (
     <section className="panel palette" aria-labelledby="h-palette">
-      <div className="pal-head">
-        <h2 id="h-palette">加和弦</h2>
+      <PanelHead id="h-palette" title="加和弦" back={p.back}>
         <fieldset className="seg seg-sm" aria-label="指法風格">
           {STYLES.map((s) => (
             <label key={s.id} className={`seg-btn ${p.style === s.id ? 'is-on' : ''}`}>
@@ -134,7 +136,7 @@ export function ChordPalette(p: Props) {
             </label>
           ))}
         </fieldset>
-      </div>
+      </PanelHead>
       <p className="help pal-where">{p.insertHint}</p>
 
       <div className="ptabs" role="tablist" aria-label="加和弦的方式">

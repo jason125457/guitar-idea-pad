@@ -68,6 +68,7 @@ import { BackupPanel } from './BackupPanel';
 import { ChordImportPanel } from './ChordImportPanel';
 import { ChordInspector } from './ChordInspector';
 import { ChordPalette, type PaletteTab } from './ChordPalette';
+import { EmptyStart } from './EmptyStart';
 import { SectionMenu } from './SectionMenu';
 import { StrumEditor } from './StrumEditor';
 import { SongSidebar, formatDuration } from './SongSidebar';
@@ -77,8 +78,11 @@ import { SongStructure } from './SongStructure';
 import { StarterList } from './StarterList';
 import { SoundPanel } from './SoundPanel';
 import { Timeline } from './Timeline';
+import { TransportBar } from './TransportBar';
 import { UndoToast } from './UndoToast';
 import { useHistory } from './useHistory';
+import { useMedia } from './useMedia';
+import { Icon } from './Icon';
 import { usePlayback, type PlanItem } from './usePlayback';
 
 const EMPTY: Fret[] = [null, null, null, null, null, null];
@@ -240,30 +244,24 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
   const searchRef = useRef<HTMLInputElement>(null);
   const playback = usePlayback();
 
-  // 上方播放列的實際高度（視窗窄時會換行變高）：右邊工具欄黏在它下面，才不會被蓋住
+  // 上方標題列的實際高度（視窗窄時會換行變高）：右邊工具欄黏在它下面，才不會被蓋住
   const shellRef = useRef<HTMLDivElement>(null);
   const topbarRef = useRef<HTMLElement>(null);
-  /** 手機上播放列不固定在上面；捲到看不見時改用右下角的浮動播放鍵 */
-  const [topbarHidden, setTopbarHidden] = useState(false);
   useEffect(() => {
     const bar = topbarRef.current;
     const shell = shellRef.current;
-    if (!bar || !shell) return;
-    const ro =
-      typeof ResizeObserver === 'function'
-        ? new ResizeObserver(() => shell.style.setProperty('--topbar-h', `${Math.round(bar.getBoundingClientRect().height)}px`))
-        : undefined;
-    ro?.observe(bar);
-    const io =
-      typeof IntersectionObserver === 'function'
-        ? new IntersectionObserver(([e]) => setTopbarHidden(!!e && !e.isIntersecting))
-        : undefined;
-    io?.observe(bar);
-    return () => {
-      ro?.disconnect();
-      io?.disconnect();
-    };
+    if (!bar || !shell || typeof ResizeObserver !== 'function') return;
+    const ro = new ResizeObserver(() => shell.style.setProperty('--topbar-h', `${Math.round(bar.getBoundingClientRect().height)}px`));
+    ro.observe(bar);
+    return () => ro.disconnect();
   }, []);
+  /** 手機（單欄）：和弦的編輯面板展開在時間軸裡 */
+  const narrow = useMedia('(max-width: 1023px)');
+  const revealInline = () =>
+    requestAnimationFrame(() => {
+      const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      document.querySelector('.tl-inline')?.scrollIntoView?.({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+    });
   // 手機（單欄）上工具欄在時間軸下面：點了和弦、打開加和弦或唱旋律時，捲到看得到工具欄的地方
   const sideRef = useRef<HTMLElement>(null);
   const revealSide = () =>
@@ -462,7 +460,7 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
     withUndo(`已套用「${st.name}」，可以點任何一個和弦來改`, { progression: added, keyLock: { tonic, mode: 'major' } });
     setSelId(null);
   };
-  const starterList = (compact: boolean) => (
+  const starterList = (compact: boolean, title?: string) => (
     <StarterList
       tonic={starterTonic}
       onTonic={setStarterTonic}
@@ -470,6 +468,7 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
       onUse={useStarter}
       useLabel={items.length ? '加進來' : '用這組'}
       compact={compact}
+      {...(title ? { title } : {})}
     />
   );
   const addSuggestion = (s: Suggestion) => insert(voiceFor(s.chord, items[insertAt - 1]?.frets) ?? s.frets);
@@ -545,7 +544,10 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
       return;
     }
     setMulti([]);
-    if (selId !== id) revealSide();
+    if (selId !== id) {
+      if (narrow) revealInline();
+      else revealSide();
+    }
     setSelId((cur) => (cur === id ? null : id));
   };
 
@@ -729,13 +731,16 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
   };
   const takes = section.melodyTakes ?? [];
   const takeTime = (t: number) => new Date(t).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
+  // 兩次唱得一模一樣時，只標最新那一次「使用中」
+  const gridJson = JSON.stringify(grid);
+  const currentTake = takes.findIndex((t) => JSON.stringify(t.notes) === gridJson);
   const takeInfos =
     takes.length > 0
       ? takes.map((t, i) => ({
           id: t.id,
           label: `第 ${takes.length - i} 次 · ${takeTime(t.at)}`,
           count: t.notes.length,
-          current: JSON.stringify(t.notes) === JSON.stringify(grid),
+          current: i === currentTake,
         }))
       : grid.length
         ? [{ id: 'current', label: '目前的旋律', count: grid.length, current: true }]
@@ -838,6 +843,16 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
   const rangeLabel = rangeActive
     ? `${names[(playList[0] as { id: string }).id] ?? ''} → ${names[(playList[playList.length - 1] as { id: string }).id] ?? ''}`
     : '';
+  const startAt = selIndex > 0 ? `第 ${selIndex + 1} 個` : '';
+  const playLabel = rangeActive
+    ? `${startAt ? `從${startAt}` : ''}播放 ${rangeLabel}`
+    : scope === 'song'
+      ? `${startAt ? `從${sectionName}${startAt}` : ''}播放整首`
+      : scope === 'from'
+        ? `從${sectionName}${startAt}播到結尾`
+        : startAt
+          ? `從${startAt}播放`
+          : `播放${sectionName}`;
   const moveSectionBy = (dir: -1 | 1) => {
     const idx = idea.sections.findIndex((x) => x.id === section.id);
     store.updateActive((i) => moveSectionTo(i, section.id, idx + dir));
@@ -859,7 +874,7 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
       if (t?.closest('input, textarea, select, [contenteditable="true"]')) return;
       if (e.code === 'Space' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         // 按鈕、連結本來就用空白鍵觸發；只有時間軸方塊和結構條（點選用的）改成播放
-        if (t?.closest('button, a, summary') && !t.closest('.tl, .st-strip')) return;
+        if (t?.closest('button, a, summary') && (!t.closest('.tl, .st-strip') || t.closest('.tl-inline'))) return;
         e.preventDefault();
         keysRef.current.toggle();
       } else if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key.toLowerCase() === 'z' || (e.key === 'y' && !e.shiftKey))) {
@@ -879,6 +894,53 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
   }, []);
   // 換段落就清掉一起選的和弦
   useEffect(() => setMulti([]), [section.id]);
+  // 換段落時編排區淡入一下，看得出內容換了（只動透明度，不移動位置）
+  const firstSection = useRef(true);
+  useEffect(() => {
+    if (firstSection.current) {
+      firstSection.current = false;
+      return;
+    }
+    document.querySelector('.arrange')?.animate?.([{ opacity: 0.35 }, { opacity: 1 }], { duration: 160, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+  }, [section.id]);
+
+  // 選中和弦的編輯面板：電腦放右邊，手機直接展開在那一列和弦下面
+  const inspector = selected ? (
+          <ChordInspector
+            key={selected.id}
+            mode="edit"
+            index={selIndex}
+            frets={selected.frets}
+            onFrets={(f) => updateItem(selected.id, { frets: f })}
+            speller={key ? speller : undefined}
+            roman={roleText(selInfo)}
+            tagText={theory && selInfo ? tagLabel(selInfo) : ''}
+            tagClass={`tag-${selInfo?.tag ?? 'chromatic'}`}
+            beats={beatsOf(selected)}
+            onBeats={(n) => updateItem(selected.id, { beats: n })}
+            shapes={shapes}
+            onPickShape={pickShape}
+            {...(selMelody ? { melody: selMelody } : {})}
+            onPlay={() => playChords([midisOfFrets(selected.frets)], 1.6)}
+            next={suggestions.map((s) => ({
+              key: s.mood,
+              symbol: s.symbol,
+              roman: roleOf(s.chord),
+              reason: s.reason,
+              onHear: () => playSuggestion(s),
+              onInsert: () => addSuggestion(s),
+            }))}
+            onMoreChords={() => {
+              setPalTab('common');
+              setPalOpen(true);
+            }}
+            onDelete={() => remove(selected.id)}
+            onMove={move}
+            canMove={{ left: selIndex > 0, right: selIndex < items.length - 1 }}
+            onClose={() => setSelId(null)}
+            compact={narrow}
+          />
+  ) : null;
 
   return (
     <div className="shell" ref={shellRef}>
@@ -899,7 +961,7 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
       <div className="app">
       <header className="topbar" ref={topbarRef}>
         <button type="button" className="btn btn-sm btn-ghost nav-btn" aria-expanded={navOpen} onClick={() => setNavOpen(true)}>
-          ☰ 我的歌
+          <Icon name="menu" /> 我的歌
         </button>
         <div className="song-title">
           <label className="sr-only" htmlFor="idea-title">歌名</label>
@@ -923,50 +985,12 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
           </p>
         </div>
 
-        <div className="transport" role="group" aria-label="播放">
-          {playback.mode ? (
-            <button type="button" className="btn btn-primary tp-play" onClick={playback.stop}>■ 停止</button>
-          ) : (
-            <button type="button" className="btn btn-primary tp-play" disabled={!canPlay} onClick={playNow}>
-              ▶ {rangeActive ? `${selIndex > 0 ? `從第 ${selIndex + 1} 個` : ''}播放 ${rangeLabel}` : scope === 'song' ? `${selIndex > 0 ? `從${sectionName}第 ${selIndex + 1} 個` : ''}播放整首` : scope === 'from' ? `從${sectionName}${selIndex > 0 ? `第 ${selIndex + 1} 個` : ''}播到結尾` : selIndex > 0 ? `從第 ${selIndex + 1} 個播放` : `播放${sectionName}`}
-            </button>
-          )}
-          <div className="seg seg-sm" role="group" aria-label="播放範圍">
-            <button type="button" className={`seg-btn ${scope === 'section' && !rangeActive ? 'is-on' : ''}`} aria-pressed={scope === 'section' && !rangeActive} onClick={() => { setScope('section'); setRangeTo(null); }}>這段</button>
-            <button type="button" className={`seg-btn ${scope === 'from' && !rangeActive ? 'is-on' : ''}`} aria-pressed={scope === 'from' && !rangeActive} onClick={() => { setScope('from'); setRangeTo(null); }}>接著播</button>
-            <button type="button" className={`seg-btn ${scope === 'song' && !rangeActive ? 'is-on' : ''}`} aria-pressed={scope === 'song' && !rangeActive} onClick={() => { setScope('song'); setRangeTo(null); }}>整首</button>
-          </div>
-          <button type="button" className={`btn btn-sm tp-loop ${loop ? 'is-active' : ''}`} aria-pressed={loop} onClick={() => setLoop((l) => !l)} title="循環播放（這段、接著播、整首、選的範圍都適用）">
-            ⟳<span className="sr-only">循環</span>
-          </button>
-          <button type="button" className={`btn btn-sm tp-loop ${metro ? 'is-active' : ''}`} aria-pressed={metro} onClick={() => setMetro((m) => !m)} title="播放時一起打節拍器（下一次按播放生效）">
-            ♪<span className="sr-only">節拍器</span>
-          </button>
-          <label className="bpm">
-            <input
-              type="number"
-              inputMode="numeric"
-              className="input input-sm mono"
-              min={BPM_RANGE[0]}
-              max={BPM_RANGE[1]}
-              value={bpmText}
-              onChange={(e) => setBpmText(e.target.value)}
-              onBlur={commitBpm}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') commitBpm();
-              }}
-              aria-label={`${sectionName}的速度（BPM）`}
-            />
-            <span aria-hidden="true">BPM</span>
-          </label>
-        </div>
-
         <div className="hist no-print" role="group" aria-label="編輯紀錄">
           <button type="button" className="btn btn-sm tp-loop" disabled={!history.canUndo} onClick={undoEdit} title="復原上一步（Ctrl／⌘＋Z）">
-            ↶<span className="sr-only">復原</span>
+            <Icon name="undo" /><span className="sr-only">復原</span>
           </button>
           <button type="button" className="btn btn-sm tp-loop" disabled={!history.canRedo} onClick={redoEdit} title="重做（Ctrl／⌘＋Shift＋Z）">
-            ↷<span className="sr-only">重做</span>
+            <Icon name="redo" /><span className="sr-only">重做</span>
           </button>
         </div>
 
@@ -1089,9 +1113,12 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
             multiIds={multiIds.length > 1 ? multiIds : []}
             onAdd={() => openAdd('common')}
             addActive={panelMode === 'add'}
+            inline={narrow && panelMode === 'chord' ? inspector : undefined}
           />
 
           <div className="arr-actions">
+            {/* 空白段落由下面的「唱一段旋律」入口負責，這裡不重複 */}
+            {!(items.length === 0 && grid.length === 0) && (
             <button
               type="button"
               className={`btn ${panelMode === 'sing' ? 'is-active' : ''}`}
@@ -1107,6 +1134,7 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
               </svg>
               唱旋律
             </button>
+            )}
             {copyItems.length > 0 && (
               <button type="button" className="btn" onClick={copyChords} title="Ctrl／⌘＋C">
                 複製 {copyItems.length} 個和弦
@@ -1127,57 +1155,70 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
           {grid.length > 0 && items.length > 0 && reKey && (
             <div className="reharm" role="group" aria-label="依旋律重新配和弦">
               <span className="reharm-label">依旋律配和弦</span>
-              <div className="seg seg-sm" role="group" aria-label="用哪個調配">
-                {keyOptions.slice(0, 3).map((k) => (
-                  <button
-                    key={`${k.tonic}-${k.mode}`}
-                    type="button"
-                    className={`seg-btn ${sameKey(reKey, k) ? 'is-on' : ''}`}
-                    aria-pressed={sameKey(reKey, k)}
-                    title={`用 ${keyLabel(k)} 重新配`}
-                    onClick={() => reharmonize(k)}
-                  >
-                    {keyLabel(k)}
-                  </button>
-                ))}
-              </div>
-              <select
-                className="input input-sm reharm-key"
-                aria-label="用其他調重新配"
-                value=""
-                onChange={(e) => {
-                  const [t, m] = e.target.value.split('-');
-                  if (e.target.value) reharmonize({ tonic: Number(t), mode: m as 'major' | 'minor' });
-                }}
-              >
-                <option value="">其他調…</option>
-                {(['major', 'minor'] as const).flatMap((m) =>
-                  Array.from({ length: 12 }, (_, t) => (
-                    <option key={`${t}-${m}`} value={`${t}-${m}`}>{keyLabel({ tonic: t, mode: m })}</option>
-                  )),
-                )}
-              </select>
-              <div className="seg seg-sm" role="group" aria-label="和弦的複雜度">
-                <button type="button" className={`seg-btn ${harmStyle === 'simple' ? 'is-on' : ''}`} aria-pressed={harmStyle === 'simple'} onClick={() => setHarmStyle('simple')}>
-                  簡單和弦
-                </button>
-                <button type="button" className={`seg-btn ${harmStyle === 'color' ? 'is-on' : ''}`} aria-pressed={harmStyle === 'color'} onClick={() => setHarmStyle('color')}>
-                  多點色彩
-                </button>
-              </div>
               <button type="button" className="btn btn-sm" onClick={() => reharmonize()}>重新配</button>
+              <details className="reharm-more">
+                <summary>換調、換風格</summary>
+                <div className="reharm-opts">
+                  <div className="seg seg-sm" role="group" aria-label="用哪個調配">
+                    {keyOptions.slice(0, 3).map((k) => (
+                      <button
+                        key={`${k.tonic}-${k.mode}`}
+                        type="button"
+                        className={`seg-btn ${sameKey(reKey, k) ? 'is-on' : ''}`}
+                        aria-pressed={sameKey(reKey, k)}
+                        title={`用 ${keyLabel(k)} 重新配`}
+                        onClick={() => reharmonize(k)}
+                      >
+                        {keyLabel(k)}
+                      </button>
+                    ))}
+                  </div>
+                  <select
+                    className="input input-sm reharm-key"
+                    aria-label="用其他調重新配"
+                    value=""
+                    onChange={(e) => {
+                      const [t, m] = e.target.value.split('-');
+                      if (e.target.value) reharmonize({ tonic: Number(t), mode: m as 'major' | 'minor' });
+                    }}
+                  >
+                    <option value="">其他調…</option>
+                    {(['major', 'minor'] as const).flatMap((m) =>
+                      Array.from({ length: 12 }, (_, t) => (
+                        <option key={`${t}-${m}`} value={`${t}-${m}`}>{keyLabel({ tonic: t, mode: m })}</option>
+                      )),
+                    )}
+                  </select>
+                  <div className="seg seg-sm" role="group" aria-label="和弦的複雜度">
+                    <button type="button" className={`seg-btn ${harmStyle === 'simple' ? 'is-on' : ''}`} aria-pressed={harmStyle === 'simple'} onClick={() => setHarmStyle('simple')}>
+                      簡單和弦
+                    </button>
+                    <button type="button" className={`seg-btn ${harmStyle === 'color' ? 'is-on' : ''}`} aria-pressed={harmStyle === 'color'} onClick={() => setHarmStyle('color')}>
+                      多點色彩
+                    </button>
+                  </div>
+                </div>
+              </details>
               <p className="help reharm-help">聽起來不對就換個調試試；單一小節不滿意，點那個和弦再按「換一個」。</p>
             </div>
           )}
 
           {items.length === 0 && grid.length === 0 && (
-            <div className="empty">
-              {starterList(false)}
-              <p>也可以從右邊一個一個點和弦加進來，或按「唱旋律」先把旋律唱下來。</p>
-              <button type="button" className="btn btn-sm btn-ghost" onClick={() => patch({ progression: EXAMPLE.map((f) => ({ id: newId('c'), frets: [...f] })) })}>
-                載入範例聽聽看
-              </button>
-            </div>
+            <EmptyStart
+              key={section.id}
+              sectionName={sectionName}
+              onSing={() => {
+                setSelId(null);
+                setSingOpen(true);
+                revealSide();
+              }}
+              onPaste={() => {
+                openAdd('type');
+                requestAnimationFrame(() => document.getElementById('import-text')?.focus({ preventScroll: true }));
+              }}
+              starters={starterList(false, '挑一組常見的進行，先聽再用')}
+              onExample={() => patch({ progression: EXAMPLE.map((f) => ({ id: newId('c'), frets: [...f] })) })}
+            />
           )}
           {notice && <p className="notice err" role="alert">{notice}</p>}
         </section>
@@ -1214,49 +1255,13 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
             onClear={() => withUndo(`已清除${sectionName}的旋律`, { melodyGrid: undefined, melody: '', melodyTimed: undefined, melodyTakes: undefined })}
             withMelody={withMelody}
             onWithMelody={setWithMelody}
+            next={ghostBars > 0 ? { label: `配上和弦（${ghostBars} 小節）`, onClick: fillFromMelody } : undefined}
           />
         ) : panelMode === 'chord' && selected ? (
-          <ChordInspector
-            key={selected.id}
-            mode="edit"
-            index={selIndex}
-            frets={selected.frets}
-            onFrets={(f) => updateItem(selected.id, { frets: f })}
-            speller={key ? speller : undefined}
-            roman={roleText(selInfo)}
-            tagText={theory && selInfo ? tagLabel(selInfo) : ''}
-            tagClass={`tag-${selInfo?.tag ?? 'chromatic'}`}
-            beats={beatsOf(selected)}
-            onBeats={(n) => updateItem(selected.id, { beats: n })}
-            shapes={shapes}
-            onPickShape={pickShape}
-            {...(selMelody ? { melody: selMelody } : {})}
-            onPlay={() => playChords([midisOfFrets(selected.frets)], 1.6)}
-            next={suggestions.map((s) => ({
-              key: s.mood,
-              symbol: s.symbol,
-              roman: roleOf(s.chord),
-              reason: s.reason,
-              onHear: () => playSuggestion(s),
-              onInsert: () => addSuggestion(s),
-            }))}
-            onMoreChords={() => {
-              setPalTab('common');
-              setPalOpen(true);
-            }}
-            onDelete={() => remove(selected.id)}
-            onMove={move}
-            canMove={{ left: selIndex > 0, right: selIndex < items.length - 1 }}
-            onClose={() => setSelId(null)}
-          />
+          narrow ? null : inspector
         ) : (
-          <>
-          {selected && (
-            <button type="button" className="btn btn-sm btn-ghost pal-back" onClick={() => setPalOpen(false)}>
-              ← 回到第 {selIndex + 1} 個和弦
-            </button>
-          )}
           <ChordPalette
+            back={selected ? { label: `← 回到第 ${selIndex + 1} 個和弦`, onClick: () => setPalOpen(false) } : undefined}
             keyInfo={key}
             keyGuesses={keys}
             keyLock={locked}
@@ -1324,7 +1329,6 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
               }}
             />
           </ChordPalette>
-          </>
         )}
       </aside>
 
@@ -1426,17 +1430,27 @@ function Workspace({ idea, ideas, saveState, persistent, store }: WorkspaceProps
       )}
       </div>
 
-      {topbarHidden && view === 'edit' && (
-        <button
-          type="button"
-          className={`fab-play btn btn-primary ${undo ? 'with-toast' : ''}`}
-          disabled={!playback.mode && !canPlay}
-          onClick={() => keysRef.current.toggle()}
-          aria-label={playback.mode ? '停止' : '播放'}
-        >
-          {playback.mode ? '■' : '▶'}
-        </button>
-      )}
+      <TransportBar
+        playing={!!playback.mode}
+        canPlay={canPlay}
+        onPlay={playNow}
+        onStop={playback.stop}
+        playLabel={playLabel}
+        scope={scope}
+        rangeActive={rangeActive}
+        onScope={(s) => {
+          setScope(s);
+          setRangeTo(null);
+        }}
+        loop={loop}
+        onLoop={() => setLoop((l) => !l)}
+        metro={metro}
+        onMetro={() => setMetro((m) => !m)}
+        bpmText={bpmText}
+        onBpmText={setBpmText}
+        onBpmCommit={commitBpm}
+        sectionName={sectionName}
+      />
 
       {undo && (
         <UndoToast
